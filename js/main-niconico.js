@@ -21,22 +21,24 @@
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('div[data-styling-id="«r2»"]');
+            return document.querySelector('div[data-styling-id="«r4»"]');
         },
         getFooter: function () {
-            var parent = document.querySelector('div[data-styling-id="«r4»"]');
+            var parent = document.querySelector('div[id="tooltip:«ra»:trigger"]');
             if (parent) {
-                return parent.childNodes[0].childNodes[1].childNodes[4];
-            } else if (document.querySelector('div[data-styling-id="«r2»"]')) {
-                return document.querySelector('div[data-styling-id="«r2»"]').childNodes[0].childNodes[0].childNodes[1].childNodes[1].childNodes[4];
+                return parent;
             }
+            //     return parent.childNodes[0].childNodes[1].childNodes[4];
+            // } else if (document.querySelector('div[data-styling-id="«r2»"]')) {
+            //     return document.querySelector('div[data-styling-id="«r2»"]').childNodes[0].childNodes[0].childNodes[1].childNodes[1].childNodes[4];
+            // }
             return null;
         },
         getVideo: function () {
             return document.querySelector('video[src]');
         },
         getSeekBar: function () {
-            var parent = document.querySelector('div[data-styling-id="«r4»"]');
+            var parent = document.querySelector('div[data-styling-id="«r6»"]');
             if (parent) {
                 return parent.childNodes[0].childNodes[0].childNodes[0];
             } else if (document.querySelector('div[data-styling-id="«r2»"]')) {
@@ -82,13 +84,13 @@
         },
         /* ボタンを設置する */
         setButton: function () {
+            if (SITE_CONFIG.speed_button) footer.insertAdjacentHTML('afterend', '<input type="button" id="' + SPEED_UP_ID + '" value=">" class="cursor_pointer" style="font-size:120%;color: white;">');
+            footer.insertAdjacentHTML('afterend', '<span class="ControllerButton-inner" id="' + SPEED_SPAN_ID + '" style="font-size:110%;"></span>');
+            if (SITE_CONFIG.speed_button) footer.insertAdjacentHTML('afterend', '<input type="button" id="' + SPEED_DOWN_ID + '" value="<"  class="cursor_pointer" style="font-size:120%;margin-left: 6px;color: white;">');
             if (SITE_CONFIG.seek_button) {
-                footer.insertAdjacentHTML('beforebegin', '<input type="button" id="' + TIME_BACK_ID + '" value="<<" class="cursor_pointer" style="font-size:120%;margin-left: 6px;color: white;">');
-                footer.insertAdjacentHTML('beforebegin', '<input type="button" id="' + TIME_ADVANCE_ID + '" value=">>" class="cursor_pointer" style="font-size:120%;color: white;">');
+                footer.insertAdjacentHTML('afterend', '<input type="button" id="' + TIME_ADVANCE_ID + '" value=">>" class="cursor_pointer" style="font-size:120%;color: white;">');
+                footer.insertAdjacentHTML('afterend', '<input type="button" id="' + TIME_BACK_ID + '" value="<<" class="cursor_pointer" style="font-size:120%;margin-left: 6px;color: white;">');
             }
-            if (SITE_CONFIG.speed_button) footer.insertAdjacentHTML('beforebegin', '<input type="button" id="' + SPEED_DOWN_ID + '" value="<"  class="cursor_pointer" style="font-size:120%;margin-left: 6px;color: white;">');
-            footer.insertAdjacentHTML('beforebegin', '<span class="ControllerButton-inner" id="' + SPEED_SPAN_ID + '" style="font-size:110%;"></span>');
-            if (SITE_CONFIG.speed_button) footer.insertAdjacentHTML('beforebegin', '<input type="button" id="' + SPEED_UP_ID + '" value=">" class="cursor_pointer" style="font-size:120%;color: white;">');
 
         },
         /* 音量バーを設定する */
@@ -121,7 +123,7 @@
     core = {
         /* 初期化 */
         initialize: function () {
-            // console.log(SCRIPT_NAME, 'initialize...');
+            console.log(SCRIPT_NAME, 'initialize...');
 
             /* 主要要素が取得できるまで読み込み待ち */
             video = null;
@@ -134,7 +136,7 @@
 
             if (!footer || !video || !seekBar || !canvas) {
                 window.setTimeout(function () {
-                    //console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
+                    console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
                     core.initialize();
                 }, INITIALIZE_TIMER);
                 return;
