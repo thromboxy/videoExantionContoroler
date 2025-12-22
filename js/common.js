@@ -20,6 +20,7 @@ INITIALIZE_TIMER = 300;
 
 let CACHE_NAME, RESUME_CACHE_NAME, RESUME_CACHE, SPEED_CACHE_NAME;
 let SITE_CONFIG;
+let COMMON_CONFIG;
 
 const RESUME_CACHE_NAME_PRE = "ResumeTime_"
 const SPEED_CACHE_NAME_PRE = "VideoSpeed_"
@@ -98,7 +99,7 @@ async function readResumeCache() {
             if (Number.isFinite(time) && time >= 0) {
                 video.currentTime = Number(RESUME_CACHE.playback_time);
             }
-        }, 1000);
+        }, 500);
     }
 }
 
@@ -345,10 +346,13 @@ function setEvent() {
     function mouseOverSeeekBar(event) {
         event.preventDefault();
         event.stopPropagation();
+        const isReverse = COMMON_CONFIG.wheel_seek_reverse;
+        let width = TIME_WHEEL_WIDTH;
+        if(isReverse) width = -width;
         if (event.wheelDelta > 0) {
-            setCurrentTime(TIME_WHEEL_WIDTH);
+            setCurrentTime(width);
         } else {
-            setCurrentTime(-TIME_WHEEL_WIDTH);
+            setCurrentTime(-width);
         }
     }
 
@@ -356,10 +360,13 @@ function setEvent() {
     function mouseOverFooter(event) {
         event.preventDefault();
         event.stopPropagation();
+        const isReverse = COMMON_CONFIG.wheel_seek_reverse;
+        let width = TIME_WIDTH;
+        if(isReverse) width = -width;
         if (event.wheelDelta > 0) {
-            setCurrentTime(TIME_WIDTH);
+            setCurrentTime(width);
         } else {
-            setCurrentTime(-TIME_WIDTH);
+            setCurrentTime(-width);
         }
     }
 
@@ -502,12 +509,16 @@ const defaultConfig = {
         seek_button: true,
         speed_button: true
         //resume: false
+    },
+    common: {
+        wheel_seek_reverse: false
     }
 };
 
 async function getConfig() {
-    const result = await chrome.storage.sync.get('config');
+    const result = await chrome.storage.local.get('config');
     SITE_CONFIG = result?.config?.[CACHE_NAME] || defaultConfig[CACHE_NAME];
+    COMMON_CONFIG = result?.config?.common || defaultConfig["common"];
 }
 
 async function getVideoData() {
