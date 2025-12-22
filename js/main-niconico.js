@@ -21,10 +21,10 @@
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('div[data-styling-id="«r4»"]');
+            return document.querySelector('div[data-styling-id="_r_5_"]');
         },
         getFooter: function () {
-            var parent = document.querySelector('div[id="tooltip:«ra»:trigger"]');
+            var parent = document.querySelector('div[id="tooltip:_r_a_:trigger"]');
             if (parent) {
                 return parent;
             }
@@ -38,11 +38,11 @@
             return document.querySelector('video[src]');
         },
         getSeekBar: function () {
-            var parent = document.querySelector('div[data-styling-id="«r6»"]');
+            var parent = document.querySelector('div[data-styling-id="_r_6_"]');
             if (parent) {
                 return parent.childNodes[0].childNodes[0].childNodes[0];
-            } else if (document.querySelector('div[data-styling-id="«r2»"]')) {
-                return document.querySelector('div[data-styling-id="«r2»"]').childNodes[0].childNodes[0].childNodes[1].childNodes[0].childNodes[0];
+            } else if (document.querySelector('div[data-styling-id="_r_2_"]')) {
+                return document.querySelector('div[data-styling-id="_r_2_"]').childNodes[0].childNodes[0].childNodes[1].childNodes[0].childNodes[0];
             }
             return null;
         },
@@ -123,7 +123,7 @@
     core = {
         /* 初期化 */
         initialize: function () {
-            console.log(SCRIPT_NAME, 'initialize...');
+            //console.log(SCRIPT_NAME, 'initialize...');
 
             /* 主要要素が取得できるまで読み込み待ち */
             video = null;
@@ -136,7 +136,7 @@
 
             if (!footer || !video || !seekBar || !canvas) {
                 window.setTimeout(function () {
-                    console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
+                    //console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
                     core.initialize();
                 }, INITIALIZE_TIMER);
                 return;

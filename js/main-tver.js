@@ -51,14 +51,14 @@
             }
         },
         singleClick: function (e) {
-            console.log(e.target.classList[0]);
-            if (e.target.classList[0].startsWith('VodController_')) {
-                posX = window.scrollX;
-                posY = window.scrollY;
-                document.querySelector('button[class*="Play_icon__"]').click();
+            // console.log(e.target.classList[0]);
+            // if (e.target.classList[0].startsWith('VodController_')) {
+            //     posX = window.scrollX;
+            //     posY = window.scrollY;
+            //     document.querySelector('button[class*="Play_icon__"]').click();
 
-                window.scroll(posX, posY);
-            }
+            //     window.scroll(posX, posY);
+            // }
         },
         doubleClick: function (e) {
             console.log(e.target.classList[0]);
