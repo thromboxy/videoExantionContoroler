@@ -13,11 +13,12 @@
 
     NUM_KEY_FLAG = true;
 
-    let speedMoniter;
+    let internalRateChange = false;
+    let observer;
     // 広告非表示等
     sheet.insertRule('.ActionButton.PlaybackRateButton, .SideFollowAdContainer, #RectangleAd, .NicoSpotAdContainer, .PreVideoStartPremiumLinkOnEconomyTimeContainer, .MainContainer-marquee, .PlayerOverlayBottomMessage.PreVideoStartPremiumLinkContainer { display:none; style:"";}', 1);
 
-    let marquee, posX, posY, singleClickFlag, clickTimerId;
+    // let marquee, posX, posY, singleClickFlag, clickTimerId;
     /* サイト定義 */
     site = {
         getCanvas: function () {
@@ -117,13 +118,45 @@
                 core.initialize();
             }
         },
+        setObserver: function () {
+
+            function hookVideo(video) {
+                if (video.__rateHooked) return;
+                video.__rateHooked = true;
+
+                video.addEventListener('ratechange', () => {
+                    if (internalRateChange) return;
+
+                    if (Math.abs(video.playbackRate - VIDEO_SPEED) > 0.01) {
+                        console.log('ratechange hooked:', video.playbackRate, '->', VIDEO_SPEED);
+                        internalRateChange = true;
+                        video.playbackRate = VIDEO_SPEED;
+                        internalRateChange = false;
+                    }
+                });
+            }
+
+            if (!observer) {
+                observer = new MutationObserver(() => {
+                    const v = site.getVideo();
+                    if (v) {
+                        hookVideo(v);
+                    }
+                });
+
+                observer.observe(document.body, {
+                    childList: true,
+                    subtree: true
+                });
+            }
+        }
     };
 
     /* 処理本体 */
     core = {
         /* 初期化 */
         initialize: function () {
-            //console.log(SCRIPT_NAME, 'initialize...');
+            // console.log(SCRIPT_NAME, 'initialize...');
 
             /* 主要要素が取得できるまで読み込み待ち */
             video = null;
@@ -152,26 +185,25 @@
 
             if (!document.querySelector('#' + SPEED_SPAN_ID)) {
                 site.setButton();
-                setOnClick();
                 setEvent();
-            } else if (RESET_CANVAS_FLAG) {
-                setHoldCanvas(site.getCanvas());
-                RESET_CANVAS_FLAG = false;
             }
 
+            setOnClick();
+            
             video.playbackRate = VIDEO_SPEED;
             showVideoSpeed();
             videoSrcOld = videoSrc;
-            speedMoniter = setInterval(() => {
-                if (!video) return;
-                if (Math.abs(video.playbackRate - VIDEO_SPEED) > 0.01) {
-                    video.playbackRate = VIDEO_SPEED;
-                    video.defaultPlaybackRate = VIDEO_SPEED;
-                    showVideoSpeed();
-                    // console.log("再設定:", video.playbackRate);
-                    
-                }
-            }, 10); // 0.01秒ごとにチェック
+            // speedMoniter = setInterval(() => {
+            //     if (!video) return;
+            //     if (Math.abs(video.playbackRate - VIDEO_SPEED) > 0.01) {
+            //         video.playbackRate = VIDEO_SPEED;
+            //         video.defaultPlaybackRate = VIDEO_SPEED;
+            //         showVideoSpeed();
+            //         // console.log("再設定:", video.playbackRate);
+
+            //     }
+            // }, 10); // 0.01秒ごとにチェック
+            site.setObserver();
             core.setInterval();
         },
 
@@ -179,20 +211,20 @@
         setInterval: function () {
             // console.log(SCRIPT_NAME, 'setInterval...');
             interval = window.setInterval(function () {
-                //console.log(SCRIPT_NAME, 'interval...');
+                // console.log(SCRIPT_NAME, 'interval...');
                 video = site.getVideo();
 
                 if (!video) {
                     NEED_RESUME = true;
                     clearInterval(interval);
-                    clearInterval(speedMoniter);
+                    // clearInterval(speedMoniter);
                     initializeVideoData();
                     core.initialize();
                     return;
                 } else if (!document.querySelector('#' + SPEED_SPAN_ID)) {
                     NEED_RESUME = false;
                     clearInterval(interval);
-                    clearInterval(speedMoniter);
+                    // clearInterval(speedMoniter);
                     initializeVideoData();
                     core.initialize();
                     return;
@@ -205,13 +237,13 @@
                     NEED_RESUME = true;
                     videoSrcOld = videoSrc;
                     clearInterval(interval);
-                    clearInterval(speedMoniter);
+                    // clearInterval(speedMoniter);
                     initializeVideoData();
                     core.initialize();
                 }
                 saveResumeCache();
 
-            }, 1000);
+            }, 500);
         },
     };
 

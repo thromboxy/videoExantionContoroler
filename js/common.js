@@ -99,7 +99,7 @@ async function readResumeCache() {
             if (Number.isFinite(time) && time >= 0) {
                 video.currentTime = Number(RESUME_CACHE.playback_time);
             }
-        }, 500);
+        }, 800);
     }
 }
 
@@ -231,13 +231,13 @@ function setHoldCanvas(target) {
         videoPausedFlag = undefined;
         TEMP_VIDEO_SPEED = VIDEO_SPEED;
         pushing_flag = 1;
-        holdTimerId = window.setTimeout(mouseHold, 250, e.currentTarget);
+        holdTimerId = window.setTimeout(mouseHold, 200, e.currentTarget);
     });
     target.addEventListener('mouseup', e => {
         singleClickFlag = !singleClickFlag;
         if (singleClickFlag && !holding_flag) {
             singleClickFlag = true;
-            clickTimerId = window.setTimeout(singleClick, 250, e);
+            clickTimerId = window.setTimeout(singleClick, 200, e);
         } else if (!singleClickFlag && !holding_flag) {
             window.clearTimeout(clickTimerId);
             singleClickFlag = false;
@@ -272,7 +272,9 @@ function setHoldCanvas(target) {
             videoPausedFlag = site.getVideo().paused;
             singleClickFlag = false;
             VIDEO_SPEED = TEMP_VIDEO_SPEED * 2;
-            video.playbackRate = TEMP_VIDEO_SPEED;
+            if(Math.abs(video.playbackRate - VIDEO_SPEED) > 0.01) {
+                video.playbackRate = VIDEO_SPEED;
+            }
             window.clearTimeout(clickTimerId);
             holdTimerId = window.setTimeout(mouseHold, 100, video);
         }
@@ -348,7 +350,7 @@ function setEvent() {
         event.stopPropagation();
         const isReverse = COMMON_CONFIG.wheel_seek_reverse;
         let width = TIME_WHEEL_WIDTH;
-        if(isReverse) width = -width;
+        if (isReverse) width = -width;
         if (event.wheelDelta > 0) {
             setCurrentTime(width);
         } else {
@@ -362,7 +364,7 @@ function setEvent() {
         event.stopPropagation();
         const isReverse = COMMON_CONFIG.wheel_seek_reverse;
         let width = TIME_WIDTH;
-        if(isReverse) width = -width;
+        if (isReverse) width = -width;
         if (event.wheelDelta > 0) {
             setCurrentTime(width);
         } else {
@@ -534,38 +536,38 @@ async function getVideoData() {
 
 const ONE_MONTH_MS = 1000 * 60 * 60 * 24 * 30; // 約30日
 async function cleanOldData() {
-  const now = Date.now();
-  const prefix = RESUME_CACHE_NAME_PRE + CACHE_NAME;
+    const now = Date.now();
+    const prefix = RESUME_CACHE_NAME_PRE + CACHE_NAME;
 
-  // すべてのデータを取得
-  const allData = await chrome.storage.local.get(null);
+    // すべてのデータを取得
+    const allData = await chrome.storage.local.get(null);
 
-  // 対象データをフィルタ（キーが prefix に一致するもの）
-  const targetEntries = Object.entries(allData).filter(([key]) =>
-    key.startsWith(prefix)
-  );
+    // 対象データをフィルタ（キーが prefix に一致するもの）
+    const targetEntries = Object.entries(allData).filter(([key]) =>
+        key.startsWith(prefix)
+    );
 
-  const keysToDelete = [];
+    const keysToDelete = [];
 
-  for (const [key, value] of targetEntries) {
-    // データが正しい形式か確認
-    if (!value || typeof value.saved_at !== "number") continue;
+    for (const [key, value] of targetEntries) {
+        // データが正しい形式か確認
+        if (!value || typeof value.saved_at !== "number") continue;
 
-    // 1か月以上経過したものを削除対象に
-    if (now - value.saved_at > ONE_MONTH_MS) {
-      keysToDelete.push(key);
+        // 1か月以上経過したものを削除対象に
+        if (now - value.saved_at > ONE_MONTH_MS) {
+            keysToDelete.push(key);
+        }
     }
-  }
 
-  // 古いデータを削除
-  if (keysToDelete.length > 0) {
-    await chrome.storage.local.remove(keysToDelete);
-    console.log(`削除完了: ${keysToDelete.length} 件`);
-  } else {
-    console.log("削除対象データなし");
-  }
+    // 古いデータを削除
+    if (keysToDelete.length > 0) {
+        await chrome.storage.local.remove(keysToDelete);
+        console.log(`削除完了: ${keysToDelete.length} 件`);
+    } else {
+        console.log("削除対象データなし");
+    }
 
-  console.log("クリーンアップ完了");
+    console.log("クリーンアップ完了");
 }
 
 

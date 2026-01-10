@@ -1,47 +1,54 @@
 {
-   "content_scripts": [ {
-      "permissions": ["scripting", "storage"],
-      "all_frames": false,
-      "js": [ "js/common.js", "js/main-youtube.js" ],
-      "matches": [ "https://www.youtube.com/*" ],
+  "manifest_version": 3,
+  "name": "Video Expansion Controller",
+  "version": "2.4.0",
+  "description": "Chrome Extension for video controller",
+
+  "icons": {
+    "16": "icon/icon16.png",
+    "48": "icon/icon48.png",
+    "128": "icon/icon128.png"
+  },
+
+  "action": {
+    "default_popup": "popup.html"
+  },
+
+  "options_page": "options.html",
+
+  "permissions": [
+    "storage"
+  ],
+
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["js/common.js", "js/main-youtube.js"],
       "run_at": "document_end"
-   }, {
-      "all_frames": false,
-      "js": [ "js/common.js", "js/main-niconico.js" ],
-      "matches": [ "https://www.nicovideo.jp/watch/*","https://www.nicovideo.jp/user/*", "https://www.nicovideo.jp/my/mylist*" ],
+    },
+    {
+      "matches": [
+        "https://www.nicovideo.jp/watch/*",
+        "https://www.nicovideo.jp/user/*",
+        "https://www.nicovideo.jp/my/mylist*"
+      ],
+      "js": ["js/common.js", "js/main-niconico.js"],
       "run_at": "document_end"
-   }, {
-      "all_frames": false,
-      "js": [ "js/common.js", "js/main-twitch.js" ],
-      "matches": [ "https://www.twitch.tv/*" ],
+    },
+    {
+      "matches": ["https://www.twitch.tv/*"],
+      "js": ["js/common.js", "js/main-twitch.js"],
       "run_at": "document_end"
-   }, {
-      "all_frames": false,
-      "js": [ "js/common.js", "js/main-amazon.js" ],
-      "matches": [ "https://www.amazon.co.jp/*" ],
+    },
+    {
+      "matches": ["https://www.amazon.co.jp/*"],
+      "js": ["js/common.js", "js/main-amazon.js"],
       "run_at": "document_end"
-   }, {
-      "all_frames": false,
-      "js": [ "js/common.js", "js/main-tver.js" ],
-      "matches": [ "https://tver.jp/*" ],
+    },
+    {
+      "matches": ["https://tver.jp/*"],
+      "js": ["js/common.js", "js/main-tver.js"],
       "run_at": "document_end"
-   }],
-   "content_security_policy": {
-      "default-src": "self"
-   },
-   "description": "Chrome Extension for video controller",
-   "icons": {
-      "16": "icon/icon16.png",
-      "48": "icon/icon48.png",
-      "128": "icon/icon128.png"
-   },
-   "options_page": "options.html",
-   "permissions": ["storage"],
-   "action": {
-      "default_popup": "popup.html"
-   },
-   "manifest_version": 3,
-   "name": "Video Expansion Controller",
-   "update_url": "https://clients2.google.com/service/update2/crx",
-   "version": "2.3.1"
+    }
+  ]
 }
