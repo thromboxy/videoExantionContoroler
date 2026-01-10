@@ -21,10 +21,10 @@
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('div[data-styling-id="_r_5_"]');
+            return document.querySelector('video[src]');
         },
         getFooter: function () {
-            var parent = document.querySelector('div[id="tooltip:_r_a_:trigger"]');
+            var parent = document.querySelector('div[id="tooltip:«r7»:trigger"]');
             if (parent) {
                 return parent;
             }
@@ -38,7 +38,7 @@
             return document.querySelector('video[src]');
         },
         getSeekBar: function () {
-            var parent = document.querySelector('div[data-styling-id="_r_6_"]');
+            var parent = document.querySelector('div[data-styling-area="floating"]');
             if (parent) {
                 return parent.childNodes[0].childNodes[0].childNodes[0];
             } else if (document.querySelector('div[data-styling-id="_r_2_"]')) {
@@ -136,7 +136,7 @@
 
             if (!footer || !video || !seekBar || !canvas) {
                 window.setTimeout(function () {
-                    //console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
+                    // console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
                     core.initialize();
                 }, INITIALIZE_TIMER);
                 return;
