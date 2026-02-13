@@ -22,7 +22,7 @@
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('video[src]');
+            return document.querySelector('div[data-part="context-trigger"]');
         },
         getFooter: function () {
             var parent = document.querySelector('div[id="tooltip:«r7»:trigger"]');
