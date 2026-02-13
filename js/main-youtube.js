@@ -55,7 +55,7 @@
         /* ボタンを設置する */
         setButton: function () {
             removeBottun();
-            footer.insertAdjacentHTML('beforeend', '<div id="vec_cc" class="ytp-chapter-container" style="max-width: 360.5px;"></div>');
+            footer.insertAdjacentHTML('beforeend', '<div id="vec_cc" class="ytp-chapter-container ytp-autohide-fade-transition" style="max-width: 360.5px;"></div>');
             document.querySelector('#vec_cc').insertAdjacentHTML('beforeend', '<div id="vec_container" class="ytp-chapter-title ytp-button"></div>');
             var container = document.querySelector('#vec_container');
             
