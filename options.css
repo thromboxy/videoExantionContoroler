@@ -186,3 +186,17 @@ label.modern-checkbox {
   align-items: center;        /* 垂直方向中央 */
   height: 100%;               /* 親tdの高さに合わせる（任意） */
 }
+
+/* 新しい共通設定の入力を見やすくする */
+#seek_amount, #wheel_seek_amount, #speed_change_amount {
+  font-size: 18px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  background-color: #fff;
+  width: 100px;
+}
+
+#speed_change_amount {
+  text-align: right;
+}

@@ -1,6 +1,6 @@
 "use strict";
 
-(function () {
+(async function () {
 
     let RESET_CANVAS_FLAG;
     RESET_CANVAS_FLAG = false;
@@ -9,7 +9,7 @@
 
     CACHE_NAME = 'niconico';
     SPEED_CACHE_NAME = SPEED_CACHE_NAME_PRE + CACHE_NAME;
-    SITE_CONFIG = getConfig();
+    await getConfig();
 
     NUM_KEY_FLAG = true;
 

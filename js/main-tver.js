@@ -1,6 +1,6 @@
 "use strict";
 
-(function () {
+(async function () {
 
     CACHE_NAME = 'tver';
     SPEED_CACHE_NAME = SPEED_CACHE_NAME_PRE + CACHE_NAME;
@@ -8,7 +8,7 @@
 
     NUM_KEY_FLAG = true;
 
-    SITE_CONFIG = getConfig();
+    await getConfig();
 
     let posX, posY, singleClickFlag, clickTimerId, replayFlag;
 

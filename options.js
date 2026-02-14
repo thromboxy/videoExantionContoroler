@@ -1,10 +1,4 @@
 document.getElementById('save').addEventListener('click', () => {
-  chrome.storage.sync.clear(() => {
-    if (chrome.runtime.lastError) {
-      console.error(chrome.runtime.lastError);
-      return;
-    }
-  });
   const settings = {
     niconico: {
       seek_button: document.getElementById('niconico_seek').checked,
@@ -30,7 +24,10 @@ document.getElementById('save').addEventListener('click', () => {
     },
     common: {
       // ★ 0 → false, それ以外 → true
-      wheel_seek_reverse: document.getElementById('wheel_seek_reverse').value !== '0'
+      wheel_seek_reverse: document.getElementById('wheel_seek_reverse').value !== '0',
+      seek_amount: Number(document.getElementById('seek_amount').value) || 5,
+      wheel_seek_amount: Number(document.getElementById('wheel_seek_amount').value) || 1,
+      speed_change_amount: Number(document.getElementById('speed_change_amount').value) || 0.05
     }
   };
 
@@ -42,35 +39,61 @@ document.getElementById('save').addEventListener('click', () => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-  chrome.storage.local.get('config', (data) => {
-    const settings = data.config || {
+  (async () => {
+    // デフォルトJSONを読み込む
+    let defaults = {
       niconico: { seek_button: true, speed_button: true, resume: true },
       youtube: { seek_button: true, speed_button: true, resume: false },
       amazon: { seek_button: true, speed_button: true },
       twitch: { seek_button: true, speed_button: true },
-      tver: { seek_button: true, speed_button: true }
+      tver: { seek_button: true, speed_button: true },
+      common: { wheel_seek_reverse: false, seek_amount: 5, wheel_seek_amount: 1, speed_change_amount: 0.05 }
     };
+    try {
+      const url = chrome.runtime.getURL('js/default_config.json');
+      const resp = await fetch(url);
+      if (resp.ok) {
+        const json = await resp.json();
+        defaults = Object.assign({}, defaults, json);
+      }
+    } catch (e) {
+      // 読み込み失敗時は組み込み defaults を利用
+    }
 
-    // 動画サイト別設定
-    document.getElementById('niconico_seek').checked = settings.niconico?.seek_button || false;
-    document.getElementById('niconico_speed').checked = settings.niconico?.speed_button || false;
-    document.getElementById('niconico_resume').checked = settings.niconico?.resume || false;
-    document.getElementById('youtube_seek').checked = settings.youtube?.seek_button || false;
-    document.getElementById('youtube_speed').checked = settings.youtube?.speed_button || false;
-    document.getElementById('youtube_resume').checked = settings.youtube?.resume || false;
-    document.getElementById('amazon_seek').checked = settings.amazon?.seek_button || false;
-    document.getElementById('amazon_speed').checked = settings.amazon?.speed_button || false;
-    // document.getElementById('amazon_resume').checked = settings.amazon?.resume || false;
-    document.getElementById('twitch_seek').checked = settings.twitch?.seek_button || false;
-    document.getElementById('twitch_speed').checked = settings.twitch?.speed_button || false;
-    // document.getElementById('twitch_resume').checked = settings.twitch?.resume || false;
-    document.getElementById('tver_seek').checked = settings.tver?.seek_button || false;
-    document.getElementById('tver_speed').checked = settings.tver?.speed_button || false;
-    //document.getElementById('tver_resume').checked = settings.tver?.resume || false;
-    const commonSettings = {
-      wheel_seek_reverse: data?.config?.common?.wheel_seek_reverse ?? false
-    };
-    // 共通設定
-    document.getElementById('wheel_seek_reverse').value = commonSettings.wheel_seek_reverse ? '1' : '0';
-  });
+    chrome.storage.local.get('config', (data) => {
+      const stored = data.config || {};
+
+      // サイト毎に深めにマージ（defaults のプロパティを保つ）
+      const merged = {};
+      for (const key of Object.keys(defaults)) {
+        const defVal = defaults[key] || {};
+        const storeVal = stored[key] || {};
+        if (defVal && typeof defVal === 'object') {
+          merged[key] = Object.assign({}, defVal, storeVal);
+        } else {
+          merged[key] = storeVal !== undefined ? storeVal : defVal;
+        }
+      }
+
+      // 動画サイト別設定をUIに反映
+      document.getElementById('niconico_seek').checked = !!merged.niconico?.seek_button;
+      document.getElementById('niconico_speed').checked = !!merged.niconico?.speed_button;
+      document.getElementById('niconico_resume').checked = !!merged.niconico?.resume;
+      document.getElementById('youtube_seek').checked = !!merged.youtube?.seek_button;
+      document.getElementById('youtube_speed').checked = !!merged.youtube?.speed_button;
+      document.getElementById('youtube_resume').checked = !!merged.youtube?.resume;
+      document.getElementById('amazon_seek').checked = !!merged.amazon?.seek_button;
+      document.getElementById('amazon_speed').checked = !!merged.amazon?.speed_button;
+      document.getElementById('twitch_seek').checked = !!merged.twitch?.seek_button;
+      document.getElementById('twitch_speed').checked = !!merged.twitch?.speed_button;
+      document.getElementById('tver_seek').checked = !!merged.tver?.seek_button;
+      document.getElementById('tver_speed').checked = !!merged.tver?.speed_button;
+
+      // 共通設定
+      document.getElementById('wheel_seek_reverse').value = merged.common?.wheel_seek_reverse ? '1' : '0';
+      document.getElementById('seek_amount').value = merged.common?.seek_amount ?? 5;
+      document.getElementById('wheel_seek_amount').value = merged.common?.wheel_seek_amount ?? 1;
+      document.getElementById('speed_change_amount').value = merged.common?.speed_change_amount ?? 0.05;
+    });
+  })();
 });

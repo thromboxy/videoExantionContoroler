@@ -1,0 +1,30 @@
+{
+  "youtube": {
+    "seek_button": true,
+    "speed_button": true,
+    "resume": false
+  },
+  "niconico": {
+    "seek_button": true,
+    "speed_button": true,
+    "resume": true
+  },
+  "amazon": {
+    "seek_button": true,
+    "speed_button": true
+  },
+  "twitch": {
+    "seek_button": true,
+    "speed_button": true
+  },
+  "tver": {
+    "seek_button": true,
+    "speed_button": true
+  },
+  "common": {
+    "wheel_seek_reverse": false,
+    "seek_amount": 5,
+    "wheel_seek_amount": 1,
+    "speed_change_amount": 0.05
+  }
+}

@@ -486,41 +486,56 @@ function setVolume(width) {
     return volume;
 }
 
-const defaultConfig = {
-    youtube: {
-        seek_button: true,
-        speed_button: true,
-        resume: false
-    },
-    niconico: {
-        seek_button: true,
-        speed_button: true,
-        resume: true
-    },
-    amazon: {
-        seek_button: true,
-        speed_button: true,
-        // resume: false
-    },
-    twitch: {
-        seek_button: true,
-        speed_button: true,
-        // resume: false
-    },
-    tver: {
-        seek_button: true,
-        speed_button: true
-        //resume: false
-    },
-    common: {
-        wheel_seek_reverse: false
+async function loadDefaultConfig() {
+    try {
+        const url = chrome.runtime.getURL('js/default_config.json');
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('failed to load default config');
+        return await res.json();
+    } catch (e) {
+        // フェッチ失敗時は空オブジェクトを返し、ストレージ側の設定のみ利用する
+        return {};
     }
-};
+}
 
+/**
+ * getConfig(): デフォルトJSON と chrome.storage.local の設定をマージして返す
+ * 戻り値: Promise<configObject>
+ */
 async function getConfig() {
-    const result = await chrome.storage.local.get('config');
-    SITE_CONFIG = result?.config?.[CACHE_NAME] || defaultConfig[CACHE_NAME];
-    COMMON_CONFIG = result?.config?.common || defaultConfig["common"];
+    const defaults = await loadDefaultConfig();
+    console.log("Default config:", JSON.stringify(defaults, null, 2));
+    return new Promise((resolve) => {
+        chrome.storage.local.get('config', (data) => {
+            const stored = data?.config || {};
+            const merged = {};
+            // defaults と stored のキーの和集合を使ってマージする
+            const keys = new Set([...Object.keys(defaults || {}), ...Object.keys(stored || {})]);
+            keys.forEach((key) => {
+                const defVal = defaults[key];
+                const storeVal = stored[key];
+                if (defVal && typeof defVal === 'object' && !Array.isArray(defVal)) {
+                    merged[key] = Object.assign({}, defVal, storeVal || {});
+                } else {
+                    merged[key] = storeVal !== undefined ? storeVal : defVal;
+                }
+            });
+            SITE_CONFIG = merged[CACHE_NAME] || {};
+            COMMON_CONFIG = merged.common || {};
+            // Apply common numeric settings to globals if provided
+            if (COMMON_CONFIG.seek_amount !== undefined) {
+                TIME_WIDTH = Number(COMMON_CONFIG.seek_amount) || TIME_WIDTH;
+            }
+            if (COMMON_CONFIG.wheel_seek_amount !== undefined) {
+                TIME_WHEEL_WIDTH = Number(COMMON_CONFIG.wheel_seek_amount) || TIME_WHEEL_WIDTH;
+            }
+            if (COMMON_CONFIG.speed_change_amount !== undefined) {
+                SPEED_WIDTH = Number(COMMON_CONFIG.speed_change_amount) || SPEED_WIDTH;
+            }
+            console.log("Loaded config:", JSON.stringify(merged, null, 2));
+            resolve(merged);
+        });
+    });
 }
 
 async function getVideoData() {

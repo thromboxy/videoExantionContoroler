@@ -1,13 +1,13 @@
 "use strict";
 
-(function () {
+(async function () {
 
     CACHE_NAME = 'amazon';
     SPEED_CACHE_NAME = SPEED_CACHE_NAME_PRE + CACHE_NAME;
     let AD_SKIP_CACHE_NAME = 'SkipCacheFlag';
 
     NUM_KEY_FLAG = true;
-    SITE_CONFIG = getConfig();
+    await getConfig();
 
 
 
