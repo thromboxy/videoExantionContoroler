@@ -1,3 +1,5 @@
+A Chrome extension that adds playback speed controls, seek buttons, and mouse wheel operation to video websites.
+
 対応サイト：
 ・YouTube
 ・ニコニコ動画

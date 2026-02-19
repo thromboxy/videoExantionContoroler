@@ -32,11 +32,23 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-button:disabled {
-  background: #9ca3af;
-  box-shadow: none;
-  cursor: not-allowed;
-  opacity: 0.7;
+#save {
+  margin-right: 40px;
+  margin-bottom: 24px;
+}
+
+#reset {
+  background: linear-gradient(135deg, #dc3545, #c82333);
+  box-shadow: 0 4px 10px rgba(220, 53, 69, 0.3);
+}
+
+#reset:hover {
+  background: linear-gradient(135deg, #e74c3c, #c0392b);
+  box-shadow: 0 6px 14px rgba(220, 53, 69, 0.4);
+}
+
+#reset:active {
+  box-shadow: 0 3px 8px rgba(220, 53, 69, 0.3);
 }
 
 /* モダンチェックボックスCSS */
@@ -181,10 +193,16 @@ tbody tr {
 }
 
 /* labelの縦位置調整 */
-label.modern-checkbox {
+.modern-checkbox {
   display: inline-flex;       /* flexで縦横中央揃え */
   align-items: center;        /* 垂直方向中央 */
   height: 100%;               /* 親tdの高さに合わせる（任意） */
+  position: relative;
+  padding-left: 28px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 16px;
+  vertical-align: middle;
 }
 
 /* 新しい共通設定の入力を見やすくする */
@@ -197,6 +215,8 @@ label.modern-checkbox {
   width: 100px;
 }
 
-#speed_change_amount {
-  text-align: right;
+#version {
+  font-size: 14px;
+  color: #999;
+  font-family: monospace;
 }

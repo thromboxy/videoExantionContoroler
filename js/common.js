@@ -504,7 +504,7 @@ async function loadDefaultConfig() {
  */
 async function getConfig() {
     const defaults = await loadDefaultConfig();
-    console.log("Default config:", JSON.stringify(defaults, null, 2));
+    // console.log("Default config:", JSON.stringify(defaults, null, 2));
     return new Promise((resolve) => {
         chrome.storage.local.get('config', (data) => {
             const stored = data?.config || {};
@@ -532,7 +532,7 @@ async function getConfig() {
             if (COMMON_CONFIG.speed_change_amount !== undefined) {
                 SPEED_WIDTH = Number(COMMON_CONFIG.speed_change_amount) || SPEED_WIDTH;
             }
-            console.log("Loaded config:", JSON.stringify(merged, null, 2));
+            // console.log("Loaded config:", JSON.stringify(merged, null, 2));
             resolve(merged);
         });
     });

@@ -38,7 +38,26 @@ document.getElementById('save').addEventListener('click', () => {
   });
 });
 
+document.getElementById('reset').addEventListener('click', () => {
+  if (confirm('すべてのデータをリセットしてもよろしいですか？\nこの操作は取り消せません。')) {
+    chrome.storage.local.clear(() => {
+      console.log('chrome.storage.local cleared');
+    });
+    chrome.storage.sync.clear(() => {
+      console.log('chrome.storage.sync cleared');
+    });
+    
+    // ページをリロード
+    window.location.reload();
+  }
+});
+
 document.addEventListener('DOMContentLoaded', () => {
+  // バージョン表示
+  const versionDiv = document.getElementById('version');
+  const manifest = chrome.runtime.getManifest();
+  versionDiv.textContent = 'v' + manifest.version;
+
   (async () => {
     // デフォルトJSONを読み込む
     let defaults = {
