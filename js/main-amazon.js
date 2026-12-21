@@ -17,12 +17,17 @@
             return document.querySelector('.ffszj3z.f8hspre.f1icw8u');
         },
         getFooter: function () {
-            let footer = document.querySelector('#dv-web-player-2 .fage5o5.f1mic5r1');
-            if (!footer) footer = document.querySelector('#dv-web-player .fage5o5.f1mic5r1');
+            let player = document.querySelector('#dv-web-player-2');
+            if (!player) player = document.querySelector('#dv-web-player');
+            if (!player) return null;
+            // let footer = player.querySelector('.fn81nbv.f11pq1b5');
+            let footer = player.querySelector('.f1mgyl9u.f1m4y5cw');
             return footer;
         },
         getVideo: function () {
-            return document.querySelector('video[src*="blob:https://www.amazon.co.jp/"]');
+            const div = document.querySelector('#dv-web-player');
+            if (!div) return null;
+            return div.querySelector('video[src*="blob:https://www.amazon.co.jp/"]');
         },
         getSeekBar: function () {
             return document.querySelector('.ffc8rcx');
@@ -125,7 +130,8 @@
             seekBar = site.getSeekBar();
 
 
-            if (!footer || !video || !seekBar) {
+            // if (!footer || !video || !seekBar) {
+            if (!video) {
                 window.setTimeout(function () {
                     //console.log(SCRIPT_NAME, 'initialize timeout...');
                     core.initialize();
@@ -139,15 +145,15 @@
 
             videoSrc = site.getVideoSrc();
 
-            if (!document.querySelector('#' + SPEED_SPAN_ID)) {
-                site.setButton();
-                // site.setSkipButton();
-                setOnClick();
-                setEvent();
-            }
+            // if (!document.querySelector('#' + SPEED_SPAN_ID)) {
+            //     site.setButton();
+            //     // site.setSkipButton();
+            //     setOnClick();
+            //     setEvent();
+            // }
 
             video.playbackRate = VIDEO_SPEED;
-            showVideoSpeed();
+            // showVideoSpeed();
             videoSrcOld = videoSrc;
             core.setInterval();
         },
@@ -156,8 +162,11 @@
         setInterval: function () {
             //console.log(SCRIPT_NAME, 'setInterval...');
             interval = window.setInterval(function () {
-                // console.log(SCRIPT_NAME, 'interval...');
+                console.log(SCRIPT_NAME, 'interval...');
                 video = site.getVideo();
+
+                footer = site.getFooter();
+                console.log(footer);
 
                 if (!video) {
                     clearInterval(interval);

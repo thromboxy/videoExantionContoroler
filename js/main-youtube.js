@@ -5,13 +5,14 @@
     CACHE_NAME = 'youtube';
     SPEED_CACHE_NAME = SPEED_CACHE_NAME_PRE + CACHE_NAME;
     NUM_KEY_FLAG = true;
+    let liveRateAppliedSrc = null;
 
     await getConfig();
 
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('.html5-video-container');
+            return document.querySelector('#ytd-player .html5-video-container');
         },
         getFooter: function () {
             let selecter = '.ytp-left-controls';
@@ -22,7 +23,7 @@
             }
         },
         getVideo: function () {
-            return document.querySelector('video[src*="blob:https://www.youtube.com/"]');
+            return document.querySelector('#ytd-player video[src*="blob:https://www.youtube.com/"]');
         },
         getSeekBar: function () {
             let selecter = '.ytp-progress-bar-container';
@@ -39,11 +40,7 @@
             return null;
         },
         getLiveFlag: function () {
-            if (document.querySelector('.ytp-time-display.notranslate.ytp-live')) {
-                return true;
-            } else {
-                return false;
-            }
+            return Boolean(document.querySelector('#ytd-player .ytp-time-display.ytp-live'));
         },
         getVideoSrc: function () {
             if (video) {
@@ -106,11 +103,12 @@
             video = null;
             footer = null;
             seekBar = null;
+            let canvas = site.getCanvas();
             video = site.getVideo();
             footer = site.getFooter();
             seekBar = site.getSeekBar();
 
-            if (!footer || !video || !seekBar) {
+            if (!footer || !video || !seekBar || !canvas) {
                 window.setTimeout(function () {
                     //console.log(SCRIPT_NAME, video, footer, seekBar, 'initialize timeout...');
                     core.initialize();
@@ -120,23 +118,26 @@
 
 
             /* キャッシュ読み込み */
-            readCache();
+            await readCache();
             readResumeCache();
 
             site.hideGridExpandButton();
 
+            videoSrc = site.getVideoSrc();
             liveFlag = site.getLiveFlag();
             if (liveFlag) {
                 VIDEO_SPEED = 1.00;
+                liveRateAppliedSrc = videoSrc;
+            } else {
+                liveRateAppliedSrc = null;
             }
-
-            videoSrc = site.getVideoSrc();
 
             if (!document.querySelector('#' + SPEED_SPAN_ID)) {
                 site.setButton();
                 setOnClick();
                 setEvent();
             }
+            setHoldCanvas(canvas);
 
             video.playbackRate = VIDEO_SPEED;
             showVideoSpeed();
@@ -163,6 +164,11 @@
                 //     confirmButton.click();
                 // }
                 videoSrc = site.getVideoSrc();
+                liveFlag = site.getLiveFlag();
+                if (liveFlag && liveRateAppliedSrc !== videoSrc) {
+                    VIDEO_SPEED = 1.00;
+                    liveRateAppliedSrc = videoSrc;
+                }
                 video.playbackRate = VIDEO_SPEED;
                 showVideoSpeed();
 

@@ -42,6 +42,7 @@ const SKIP_CHECKBOX_LABEL = 'skip_checkbox_label';
 let site, core, footer, video, videoSrc, videoSrcOld, interval, seekBar, liveFlag, resumeTime;
 let url = location.href;
 let urlOld;
+const holdCanvasTargets = new WeakSet();
 
 /* CSS定義 */
 let insertStyle = '#' + SPEED_UP_ID + ', #' + SPEED_SPAN_ID + ', #' + SPEED_DOWN_ID + ', #' + TIME_ADVANCE_ID + ', #' + TIME_BACK_ID + ' { color:#fff;cursor: pointer;border:none;outline:none;background:transparent;}';
@@ -83,8 +84,11 @@ async function readCache() {
     // if (localStorage.getItem(CACHE_NAME)) {
     //     VIDEO_SPEED = Number(localStorage.getItem(CACHE_NAME));
     // }
-    chrome.storage.local.get(SPEED_CACHE_NAME, (data) => {
-        VIDEO_SPEED = data[SPEED_CACHE_NAME] || 1;
+    return new Promise((resolve) => {
+        chrome.storage.local.get(SPEED_CACHE_NAME, (data) => {
+            VIDEO_SPEED = data[SPEED_CACHE_NAME] || 1;
+            resolve(VIDEO_SPEED);
+        });
     });
 }
 
@@ -220,6 +224,9 @@ function setOnClick() {
 
 /* マウスホールドキャンバスイベントを登録する */
 function setHoldCanvas(target) {
+    if (holdCanvasTargets.has(target)) return;
+    holdCanvasTargets.add(target);
+
     let pushing_flag = 0;
     let holding_flag = 0;
     let singleClickFlag = false;

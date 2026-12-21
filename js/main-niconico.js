@@ -15,6 +15,9 @@
 
     let internalRateChange = false;
     let observer;
+    let initializeRetryTimer;
+    let currentUrl = location.href;
+    let resumeAppliedFor = null;
     // 広告非表示等
     sheet.insertRule('.ActionButton.PlaybackRateButton, .SideFollowAdContainer, #RectangleAd, .NicoSpotAdContainer, .PreVideoStartPremiumLinkOnEconomyTimeContainer, .MainContainer-marquee, .PlayerOverlayBottomMessage.PreVideoStartPremiumLinkContainer { display:none; style:"";}', 1);
 
@@ -22,28 +25,53 @@
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('div[data-part="context-trigger"]');
+            let playerVideo = site.getVideo();
+            if (playerVideo) {
+                let playerCanvas = playerVideo.closest('div[data-part="context-trigger"], div[id$=":ctx-trigger"]');
+                if (playerCanvas) {
+                    return playerCanvas;
+                }
+            }
+            return document.querySelector('div[data-part="context-trigger"], div[id$=":ctx-trigger"]');
         },
         getFooter: function () {
-            var parent = document.querySelector('div[id="tooltip:«r7»:trigger"]');
-            if (parent) {
-                return parent;
-            }
-            //     return parent.childNodes[0].childNodes[1].childNodes[4];
-            // } else if (document.querySelector('div[data-styling-id="«r2»"]')) {
-            //     return document.querySelector('div[data-styling-id="«r2»"]').childNodes[0].childNodes[0].childNodes[1].childNodes[1].childNodes[4];
-            // }
-            return null;
+            const controlSelector = '[id^="tooltip:"][id$=":trigger"]';
+            const findVolumeControl = function (root, preferLast) {
+                const volumeControls = Array.from(root.querySelectorAll(controlSelector)).filter(function (group) {
+                    const hasVolumeSlider = group.querySelector('[role="slider"], input[type="range"], [aria-valuenow]');
+                    const style = window.getComputedStyle(group);
+                    return hasVolumeSlider &&
+                        style.display !== 'none' &&
+                        style.visibility !== 'hidden' &&
+                        group.getClientRects().length > 0;
+                });
+                if (!volumeControls.length) return null;
+                return volumeControls[preferLast ? volumeControls.length - 1 : 0];
+            };
+            const fullscreenVolumeControl = document.fullscreenElement
+                ? findVolumeControl(document.fullscreenElement, true)
+                : null;
+            if (fullscreenVolumeControl) return fullscreenVolumeControl;
+
+            const controlGroups = document.querySelectorAll(controlSelector);
+            const volumeControl = findVolumeControl(document);
+            if (volumeControl) return volumeControl;
+
+            return controlGroups[0] || null;
         },
         getVideo: function () {
-            return document.querySelector('video[src]');
+            return document.querySelector('div[data-part="context-trigger"] video[src]') ||
+                document.querySelector('div[id$=":ctx-trigger"] video[src]') ||
+                document.querySelector('video[src]');
         },
         getSeekBar: function () {
             var parent = document.querySelector('div[data-styling-area="floating"]');
             if (parent) {
                 return parent.childNodes[0].childNodes[0].childNodes[0];
-            } else if (document.querySelector('div[data-styling-id="_r_2_"]')) {
-                return document.querySelector('div[data-styling-id="_r_2_"]').childNodes[0].childNodes[0].childNodes[1].childNodes[0].childNodes[0];
+            }
+            parent = document.querySelector('div[data-styling-name="fullscreen-target"]');
+            if(parent){
+                return parent.childNodes[0].childNodes[0].childNodes[1].childNodes[0].childNodes[0];
             }
             return null;
         },
@@ -71,14 +99,9 @@
             // }
             // window.scroll(posX, posY);
         },
-        doubleClick: function (e) {
-            if (e.target.tagName == 'DIV' || e.target.tagName == 'VIDEO') {
-                if (document.querySelector('button[aria-label="全画面表示する"]')) {
-                    document.querySelector('button[aria-label="全画面表示する"]').click();
-                } else {
-                    document.querySelector('button[aria-label="全画面表示を終了"]').click();
-                }
-            }
+        doubleClick: function () {
+            let fullscreenButton = document.querySelector('[aria-label*="全画面表示"]');
+            if (fullscreenButton) fullscreenButton.click();
         },
         getLiveFlag: function () {
             return false;
@@ -157,19 +180,26 @@
         /* 初期化 */
         initialize: function () {
             // console.log(SCRIPT_NAME, 'initialize...');
+            if (!isWatchPage(location.href)) return;
+            if (initializeRetryTimer) {
+                window.clearTimeout(initializeRetryTimer);
+                initializeRetryTimer = null;
+            }
 
             /* 主要要素が取得できるまで読み込み待ち */
             video = null;
             footer = null;
             seekBar = null;
-            let canvas = site.getCanvas();
             video = site.getVideo();
+            let canvas = site.getCanvas();
             footer = site.getFooter();
             seekBar = site.getSeekBar();
 
             if (!footer || !video || !seekBar || !canvas) {
-                window.setTimeout(function () {
-                    // console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
+                initializeRetryTimer = window.setTimeout(function () {
+                    initializeRetryTimer = null;
+                    if (!isWatchPage(location.href)) return;
+                    console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
                     core.initialize();
                 }, INITIALIZE_TIMER);
                 return;
@@ -178,8 +208,10 @@
             initializeVideoData();
 
             readCache();
-            site.setResumeCacheName();
-            readResumeCache();
+            if (RESUME_CACHE_NAME !== resumeAppliedFor) {
+                resumeAppliedFor = RESUME_CACHE_NAME;
+                readResumeCache();
+            }
 
             videoSrc = site.getVideoSrc();
 
@@ -189,6 +221,8 @@
             }
 
             setOnClick();
+            setHoldCanvas(canvas);
+            moveButtonsToFooter();
             
             video.playbackRate = VIDEO_SPEED;
             showVideoSpeed();
@@ -212,6 +246,10 @@
             // console.log(SCRIPT_NAME, 'setInterval...');
             interval = window.setInterval(function () {
                 // console.log(SCRIPT_NAME, 'interval...');
+                if (!isWatchPage(location.href)) {
+                    clearInterval(interval);
+                    return;
+                }
                 video = site.getVideo();
 
                 if (!video) {
@@ -232,6 +270,7 @@
                 videoSrc = site.getVideoSrc();
                 video.playbackRate = VIDEO_SPEED;
                 showVideoSpeed();
+                moveButtonsToFooter();
 
                 if (videoSrc != videoSrcOld) {
                     NEED_RESUME = true;
@@ -247,6 +286,75 @@
         },
     };
 
-    initializeVideoData();
-    core.initialize();
+    function moveButtonsToFooter() {
+        const targetFooter = site.getFooter();
+        if (!targetFooter) return;
+
+        const buttons = [
+            TIME_BACK_ID,
+            TIME_ADVANCE_ID,
+            SPEED_DOWN_ID,
+            SPEED_SPAN_ID,
+            SPEED_UP_ID,
+        ].map(function (id) {
+            return document.getElementById(id);
+        }).filter(Boolean);
+
+        if (!buttons.length || buttons[0].previousElementSibling === targetFooter) return;
+
+        for (let i = buttons.length - 1; i >= 0; i--) {
+            targetFooter.insertAdjacentElement('afterend', buttons[i]);
+        }
+    }
+
+    function isWatchPage(href) {
+        return new URL(href).pathname.startsWith('/watch/');
+    }
+
+    function handleSeekButtonClick(event) {
+        const button = event.target instanceof Element
+            ? event.target.closest('#' + TIME_BACK_ID + ', #' + TIME_ADVANCE_ID)
+            : null;
+        if (!button) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        setCurrentTime(button.id === TIME_BACK_ID ? -TIME_WIDTH : TIME_WIDTH);
+        button.blur();
+    }
+
+    function handleRouteChange() {
+        const nextUrl = location.href;
+        if (nextUrl === currentUrl) return;
+
+        const wasWatchPage = isWatchPage(currentUrl);
+        currentUrl = nextUrl;
+        const isNowWatchPage = isWatchPage(currentUrl);
+        if (wasWatchPage && !isNowWatchPage) {
+            resumeAppliedFor = null;
+        }
+        if (wasWatchPage === isNowWatchPage) return;
+
+        clearInterval(interval);
+        if (initializeRetryTimer) {
+            window.clearTimeout(initializeRetryTimer);
+            initializeRetryTimer = null;
+        }
+
+        if (isNowWatchPage) {
+            initializeVideoData();
+            core.initialize();
+        }
+    }
+
+    document.addEventListener('click', handleSeekButtonClick, true);
+    document.addEventListener('fullscreenchange', moveButtonsToFooter);
+    window.addEventListener('popstate', handleRouteChange);
+    window.addEventListener('hashchange', handleRouteChange);
+    window.setInterval(handleRouteChange, 500);
+
+    if (isWatchPage(location.href)) {
+        initializeVideoData();
+        core.initialize();
+    }
 })();
