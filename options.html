@@ -3,172 +3,92 @@
 
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>拡張機能の設定</title>
   <link rel="stylesheet" href="options.css" />
 </head>
 
 <body>
-  <div id="version"></div>
-  
-  <h2>動画サイト別設定</h2>
+  <main>
+    <div id="version" aria-label="拡張機能のバージョン"></div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>サイト</th>
-        <th>シークボタン</th>
-        <th>速度変更ボタン</th>
-        <th>レジューム再生</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>Youtube</td>
-        <td>
-          <label class="modern-checkbox">
-            <input type="checkbox" id="youtube_seek" />
-            <span class="checkmark"></span>
-          </label>
-        </td>
-        <td>
-          <label class="modern-checkbox">
-            <input type="checkbox" id="youtube_speed" />
-            <span class="checkmark"></span>
-          </label>
-        </td>
-        <td>
-          <label class="modern-checkbox">
-            <input type="checkbox" id="youtube_resume" />
-            <span class="checkmark"></span>
-          </label>
-        </td>
-      </tr>
-      <td>ニコニコ動画</td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="niconico_seek" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="niconico_speed" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="niconico_resume" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      </tr>
-      <tr>
-        <td>Amazon Prime Video</td>
-        <td>
-          <label class="modern-checkbox">
-            <input type="checkbox" id="amazon_seek" />
-            <span class="checkmark"></span>
-          </label>
-        </td>
-        <td>
-          <label class="modern-checkbox">
-            <input type="checkbox" id="amazon_speed" />
-            <span class="checkmark"></span>
-          </label>
-        </td>
-        <td>
-          <!-- IDがわからないのでレジューム再生できない-->
-        </td>
-      </tr>
-      </tr>
-      <td>Twitch</td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="twitch_seek" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="twitch_speed" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      <td>
-        <!--
-          <label class="modern-checkbox">
-            <input type="checkbox" id="twitch_resume" />
-            <span class="checkmark"></span>
-          </label>
-        -->
-      </td>
-      </tr>
-      </tr>
-      <td>TVer</td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="tver_seek" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      <td>
-        <label class="modern-checkbox">
-          <input type="checkbox" id="tver_speed" />
-          <span class="checkmark"></span>
-        </label>
-      </td>
-      <td>
-        <!--
-          <label class="modern-checkbox">
-            <input type="checkbox" id="tver_resume" />
-            <span class="checkmark"></span>
-          </label>
-          -->
-      </td>
-      </tr>
-    </tbody>
-  </table>
+    <h1>動画サイト別設定</h1>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">サイト</th>
+          <th scope="col">シークボタン</th>
+          <th scope="col">速度変更ボタン</th>
+          <th scope="col">レジューム再生</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">YouTube</th>
+          <td><input type="checkbox" id="youtube_seek" data-config-path="youtube.seek_button" aria-label="YouTube: シークボタン" /></td>
+          <td><input type="checkbox" id="youtube_speed" data-config-path="youtube.speed_button" aria-label="YouTube: 速度変更ボタン" /></td>
+          <td><input type="checkbox" id="youtube_resume" data-config-path="youtube.resume" aria-label="YouTube: レジューム再生" /></td>
+        </tr>
+        <tr>
+          <th scope="row">ニコニコ動画</th>
+          <td><input type="checkbox" id="niconico_seek" data-config-path="niconico.seek_button" aria-label="ニコニコ動画: シークボタン" /></td>
+          <td><input type="checkbox" id="niconico_speed" data-config-path="niconico.speed_button" aria-label="ニコニコ動画: 速度変更ボタン" /></td>
+          <td><input type="checkbox" id="niconico_resume" data-config-path="niconico.resume" aria-label="ニコニコ動画: レジューム再生" /></td>
+        </tr>
+        <tr>
+          <th scope="row">Amazon Prime Video</th>
+          <td><input type="checkbox" id="amazon_seek" data-config-path="amazon.seek_button" aria-label="Amazon Prime Video: シークボタン" /></td>
+          <td><input type="checkbox" id="amazon_speed" data-config-path="amazon.speed_button" aria-label="Amazon Prime Video: 速度変更ボタン" /></td>
+          <td aria-label="未対応"></td>
+        </tr>
+        <tr>
+          <th scope="row">Twitch</th>
+          <td><input type="checkbox" id="twitch_seek" data-config-path="twitch.seek_button" aria-label="Twitch: シークボタン" /></td>
+          <td><input type="checkbox" id="twitch_speed" data-config-path="twitch.speed_button" aria-label="Twitch: 速度変更ボタン" /></td>
+          <td aria-label="未対応"></td>
+        </tr>
+        <tr>
+          <th scope="row">TVer</th>
+          <td><input type="checkbox" id="tver_seek" data-config-path="tver.seek_button" aria-label="TVer: シークボタン" /></td>
+          <td><input type="checkbox" id="tver_speed" data-config-path="tver.speed_button" aria-label="TVer: 速度変更ボタン" /></td>
+          <td aria-label="未対応"></td>
+        </tr>
+      </tbody>
+    </table>
 
-  <h2>共通設定</h2>
-
-  <table>
-    <tbody>
-      <tr>
-        <td>ホイールシークの方向</td>
-        <td>
-            <select class="modern-select" id="wheel_seek_reverse">
-              <option value="0" selected>default</option>
-              <option value="1">reverse</option>
+    <h2>共通設定</h2>
+    <table class="common-settings">
+      <tbody>
+        <tr>
+          <th scope="row"><label for="wheel_seek_reverse">ホイールシークの方向</label></th>
+          <td>
+            <select id="wheel_seek_reverse" class="modern-select" data-config-path="common.wheel_seek_reverse" data-value-type="boolean">
+              <option value="false">default</option>
+              <option value="true">reverse</option>
             </select>
-        </td>
-      </tr>
-      <tr>
-        <td>ボタンシーク量（秒）</td>
-        <td>
-          <input type="number" id="seek_amount" min="1" step="1" style="width:80px"> 秒
-        </td>
-      </tr>
-      <tr>
-        <td>ホイールシーク量（秒）</td>
-        <td>
-          <input type="number" id="wheel_seek_amount" min="0" step="1" style="width:80px"> 秒
-        </td>
-      </tr>
-      <tr>
-        <td>速度変更量</td>
-        <td>
-          <input type="number" id="speed_change_amount" min="0.01" max="1" step="0.01" style="width:80px"> （0.01〜1.00）
-        </td>
-      </tr>
-    </tbody>
-  </table>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row"><label for="wheel_seek_amount">ホイールシーク量（秒）</label></th>
+          <td><input type="number" id="wheel_seek_amount" data-config-path="common.wheel_seek_amount" min="0" step="1" required /> 秒</td>
+        </tr>
+        <tr>
+          <th scope="row"><label for="seek_amount">ボタンシーク量（秒）</label></th>
+          <td><input type="number" id="seek_amount" data-config-path="common.seek_amount" min="1" step="1" required /> 秒</td>
+        </tr>
+        <tr>
+          <th scope="row"><label for="speed_change_amount">速度変更量</label></th>
+          <td><input type="number" id="speed_change_amount" data-config-path="common.speed_change_amount" min="0.01" max="1" step="0.01" required /> （0.01〜1.00）</td>
+        </tr>
+      </tbody>
+    </table>
 
-  <br />
-  <button id="save">保存</button>
-  <span id="status"></span>
-  <br />
-  <button id="reset">データリセット</button>
+    <div class="actions">
+      <button id="save" type="button">保存</button>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+    <button id="reset" type="button">データリセット</button>
+  </main>
 
   <script src="options.js"></script>
 </body>

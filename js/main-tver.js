@@ -11,6 +11,7 @@
     await getConfig();
 
     let posX, posY, singleClickFlag, clickTimerId, replayFlag;
+    let retryAttempted = false;
 
     /* サイト定義 */
     site = {
@@ -109,11 +110,10 @@
                 let checkBox = document.querySelector('#' + SKIP_CHECKBOX_ID);
                 if (checkBox && checkBox.checked) {
                     adVideo.currentTime = 1000;
-                    clearInterval(interval);
-                    core.initialize();
-                    return;
+                    return true;
                 }
             }
+            return false;
         },
 
         /* 音量バーを設定する */
@@ -125,10 +125,9 @@
         },
         /* レジュームキャッシュ名設定 */
         setResumeCacheName: function () {
-            //console.log("setResumeCacheName");
-            let sm = location.href.match(/(?<=episodes\/)[^/]+/)[1];
-            if (sm) {
-                RESUME_CACHE_NAME = RESUME_CACHE_NAME_PRE + CACHE_NAME + "_" + sm;
+            const match = location.pathname.match(/^\/episodes\/([^/]+)/);
+            if (match) {
+                RESUME_CACHE_NAME = RESUME_CACHE_NAME_PRE + CACHE_NAME + "_" + match[1];
             } else {
                 RESUME_CACHE_NAME = null;
             }
@@ -154,13 +153,12 @@
 
 
             if (!footer || !video || !seekBar || !canvas) {
-                window.setTimeout(function () {
-                    //console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
-                    site.autoPlayVideo();
-                    core.initialize();
-                }, INITIALIZE_TIMER);
-                return;
+                if (retryAttempted) site.autoPlayVideo();
+                retryAttempted = true;
+                return false;
             }
+
+            retryAttempted = false;
 
             /* キャッシュ読み込み */
             readCache();
@@ -184,39 +182,58 @@
             video.playbackRate = VIDEO_SPEED;
             showVideoSpeed();
             videoSrcOld = videoSrc;
-            core.setInterval();
+            return true;
         },
 
-        /* FPSタイマー駆動 */
-        setInterval: function () {
-            //console.log(SCRIPT_NAME, 'setInterval...');
-            interval = window.setInterval(function () {
-                //console.log(SCRIPT_NAME, 'interval...');
-                video = site.getVideo();
-                let canvas = site.getCanvas();
-                if (!video || !canvas) {
-                    clearInterval(interval);
-                    initializeVideoData();
-                    core.initialize();
-                    replayFlag = true;
-                    return;
-                }
+        checkVideo: function () {
+            video = site.getVideo();
+            let canvas = site.getCanvas();
+            if (!video || !canvas) {
+                initializeVideoData();
+                replayFlag = true;
+                return true;
+            }
 
-                videoSrc = site.getVideoSrc();
-                video.playbackRate = VIDEO_SPEED;
-                showVideoSpeed();
-                site.skipAd();
+            videoSrc = site.getVideoSrc();
+            video.playbackRate = VIDEO_SPEED;
+            showVideoSpeed();
+            if (site.skipAd()) {
+                initializeVideoData();
+                return true;
+            }
 
-                if (videoSrc != videoSrcOld) {
-                    videoSrcOld = videoSrc;
-                    clearInterval(interval);
-                    initializeVideoData();
-                    core.initialize();
-                    return;
-                }
-            }, 500);
+            if (videoSrc != videoSrcOld) {
+                videoSrcOld = videoSrc;
+                initializeVideoData();
+                return true;
+            }
+            return false;
         },
     };
+
     initializeVideoData();
-    core.initialize();
+    const videoLifecycle = createVideoLifecycle({
+        isActive: function () {
+            return true;
+        },
+        initialize: function () {
+            return core.initialize();
+        },
+        monitor: function () {
+            return core.checkVideo();
+        },
+        onRouteChange: function () {
+            retryAttempted = false;
+            initializeVideoData();
+        },
+        shouldRestartOnRouteChange: function () {
+            return true;
+        },
+        onDeactivate: function () {
+            retryAttempted = false;
+            clearResumeCacheTimer();
+            removeBottun();
+        }
+    });
+    videoLifecycle.start();
 })();

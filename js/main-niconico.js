@@ -15,8 +15,8 @@
 
     let internalRateChange = false;
     let observer;
-    let initializeRetryTimer;
-    let currentUrl = location.href;
+    let rateChangeHandlers = new Map();
+    let siteEventCleanups = [];
     let resumeAppliedFor = null;
     // 広告非表示等
     sheet.insertRule('.ActionButton.PlaybackRateButton, .SideFollowAdContainer, #RectangleAd, .NicoSpotAdContainer, .PreVideoStartPremiumLinkOnEconomyTimeContainer, .MainContainer-marquee, .PlayerOverlayBottomMessage.PreVideoStartPremiumLinkContainer { display:none; style:"";}', 1);
@@ -135,28 +135,30 @@
         clickNextButton: function () {
             let nextButton = document.querySelector('.ActionButton.ControllerButton.PlayerSkipNextButton');
             let continuousLabel = document.querySelector('.Toggle.is-checked.is-append')?.querySelector('.Toggle-checkbox')?.checked;
-            if (continuousLabel) {
-                nextButton.click();
-                clearInterval(interval);
-                core.initialize();
-            }
+            if (continuousLabel && nextButton) nextButton.click();
         },
         setObserver: function () {
 
             function hookVideo(video) {
-                if (video.__rateHooked) return;
-                video.__rateHooked = true;
-
-                video.addEventListener('ratechange', () => {
+                if (rateChangeHandlers.has(video)) return;
+                rateChangeHandlers.forEach(function (handler, watchedVideo) {
+                    if (!watchedVideo.isConnected) {
+                        watchedVideo.removeEventListener('ratechange', handler);
+                        rateChangeHandlers.delete(watchedVideo);
+                    }
+                });
+                const handleRateChange = () => {
                     if (internalRateChange) return;
 
                     if (Math.abs(video.playbackRate - VIDEO_SPEED) > 0.01) {
-                        console.log('ratechange hooked:', video.playbackRate, '->', VIDEO_SPEED);
+                        // console.log('ratechange hooked:', video.playbackRate, '->', VIDEO_SPEED);
                         internalRateChange = true;
                         video.playbackRate = VIDEO_SPEED;
                         internalRateChange = false;
                     }
-                });
+                };
+                video.addEventListener('ratechange', handleRateChange);
+                rateChangeHandlers.set(video, handleRateChange);
             }
 
             if (!observer) {
@@ -175,16 +177,43 @@
         }
     };
 
+    function addSiteEventListeners() {
+        if (siteEventCleanups.length) return;
+
+        const addListener = function (target, type, listener, options) {
+            target.addEventListener(type, listener, options);
+            siteEventCleanups.push(function () {
+                target.removeEventListener(type, listener, options);
+            });
+        };
+
+        addListener(document, 'click', handleSeekButtonClick, true);
+        addListener(document, 'fullscreenchange', moveButtonsToFooter);
+    }
+
+    function removeSiteEventListeners() {
+        clearResumeCacheTimer();
+        siteEventCleanups.reverse().forEach(function (cleanup) {
+            cleanup();
+        });
+        siteEventCleanups = [];
+        rateChangeHandlers.forEach(function (handler, target) {
+            target.removeEventListener('ratechange', handler);
+        });
+        rateChangeHandlers.clear();
+        if (observer) {
+            observer.disconnect();
+            observer = null;
+        }
+        removeBottun();
+    }
+
     /* 処理本体 */
     core = {
         /* 初期化 */
         initialize: function () {
             // console.log(SCRIPT_NAME, 'initialize...');
-            if (!isWatchPage(location.href)) return;
-            if (initializeRetryTimer) {
-                window.clearTimeout(initializeRetryTimer);
-                initializeRetryTimer = null;
-            }
+            if (!isWatchPage(location.href)) return false;
 
             /* 主要要素が取得できるまで読み込み待ち */
             video = null;
@@ -196,17 +225,13 @@
             seekBar = site.getSeekBar();
 
             if (!footer || !video || !seekBar || !canvas) {
-                initializeRetryTimer = window.setTimeout(function () {
-                    initializeRetryTimer = null;
-                    if (!isWatchPage(location.href)) return;
-                    console.log(SCRIPT_NAME, 'initialize timeout...', footer, video, seekBar, canvas);
-                    core.initialize();
-                }, INITIALIZE_TIMER);
-                return;
+                removeSiteEventListeners();
+                return false;
             }
 
             initializeVideoData();
 
+            addSiteEventListeners();
             readCache();
             if (RESUME_CACHE_NAME !== resumeAppliedFor) {
                 resumeAppliedFor = RESUME_CACHE_NAME;
@@ -238,51 +263,36 @@
             //     }
             // }, 10); // 0.01秒ごとにチェック
             site.setObserver();
-            core.setInterval();
+            return true;
         },
 
-        /* FPSタイマー駆動 */
-        setInterval: function () {
-            // console.log(SCRIPT_NAME, 'setInterval...');
-            interval = window.setInterval(function () {
-                // console.log(SCRIPT_NAME, 'interval...');
-                if (!isWatchPage(location.href)) {
-                    clearInterval(interval);
-                    return;
-                }
-                video = site.getVideo();
+        checkVideo: function () {
+            video = site.getVideo();
+            if (!video) {
+                NEED_RESUME = true;
+                initializeVideoData();
+                return true;
+            }
+            if (!document.querySelector('#' + SPEED_SPAN_ID)) {
+                NEED_RESUME = false;
+                initializeVideoData();
+                return true;
+            }
 
-                if (!video) {
-                    NEED_RESUME = true;
-                    clearInterval(interval);
-                    // clearInterval(speedMoniter);
-                    initializeVideoData();
-                    core.initialize();
-                    return;
-                } else if (!document.querySelector('#' + SPEED_SPAN_ID)) {
-                    NEED_RESUME = false;
-                    clearInterval(interval);
-                    // clearInterval(speedMoniter);
-                    initializeVideoData();
-                    core.initialize();
-                    return;
-                }
-                videoSrc = site.getVideoSrc();
-                video.playbackRate = VIDEO_SPEED;
-                showVideoSpeed();
-                moveButtonsToFooter();
+            videoSrc = site.getVideoSrc();
+            video.playbackRate = VIDEO_SPEED;
+            showVideoSpeed();
+            moveButtonsToFooter();
 
-                if (videoSrc != videoSrcOld) {
-                    NEED_RESUME = true;
-                    videoSrcOld = videoSrc;
-                    clearInterval(interval);
-                    // clearInterval(speedMoniter);
-                    initializeVideoData();
-                    core.initialize();
-                }
-                saveResumeCache();
+            if (videoSrc != videoSrcOld) {
+                NEED_RESUME = true;
+                videoSrcOld = videoSrc;
+                initializeVideoData();
+                return true;
+            }
 
-            }, 500);
+            saveResumeCache();
+            return false;
         },
     };
 
@@ -323,38 +333,28 @@
         button.blur();
     }
 
-    function handleRouteChange() {
-        const nextUrl = location.href;
-        if (nextUrl === currentUrl) return;
-
-        const wasWatchPage = isWatchPage(currentUrl);
-        currentUrl = nextUrl;
-        const isNowWatchPage = isWatchPage(currentUrl);
-        if (wasWatchPage && !isNowWatchPage) {
-            resumeAppliedFor = null;
-        }
-        if (wasWatchPage === isNowWatchPage) return;
-
-        clearInterval(interval);
-        if (initializeRetryTimer) {
-            window.clearTimeout(initializeRetryTimer);
-            initializeRetryTimer = null;
-        }
-
-        if (isNowWatchPage) {
-            initializeVideoData();
-            core.initialize();
-        }
-    }
-
-    document.addEventListener('click', handleSeekButtonClick, true);
-    document.addEventListener('fullscreenchange', moveButtonsToFooter);
-    window.addEventListener('popstate', handleRouteChange);
-    window.addEventListener('hashchange', handleRouteChange);
-    window.setInterval(handleRouteChange, 500);
-
     if (isWatchPage(location.href)) {
         initializeVideoData();
-        core.initialize();
     }
+
+    const videoLifecycle = createVideoLifecycle({
+        isActive: function (href) {
+            return isWatchPage(href);
+        },
+        initialize: function () {
+            return core.initialize();
+        },
+        monitor: function () {
+            return core.checkVideo();
+        },
+        onRouteChange: function (previousUrl, nextUrl, wasActive, isNowActive) {
+            if (wasActive && !isNowActive) {
+                resumeAppliedFor = null;
+            } else if (!wasActive && isNowActive) {
+                initializeVideoData();
+            }
+        },
+        onDeactivate: removeSiteEventListeners
+    });
+    videoLifecycle.start();
 })();

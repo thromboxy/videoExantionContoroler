@@ -2,6 +2,8 @@
 
 (async function () {
 
+    let initializeRetryTimer;
+    let controlsHideTimer;
     CACHE_NAME = 'amazon';
     SPEED_CACHE_NAME = SPEED_CACHE_NAME_PRE + CACHE_NAME;
     let AD_SKIP_CACHE_NAME = 'SkipCacheFlag';
@@ -9,32 +11,42 @@
     NUM_KEY_FLAG = true;
     await getConfig();
 
+    function getPlayerRoots() {
+        return Array.from(document.querySelectorAll('#dv-web-player-2, #dv-web-player'));
+    }
+
+    function getPlayerSurface() {
+        const players = getPlayerRoots();
+        return players.map((player) =>
+            player.querySelector('.atvwebplayersdk-player-container')
+        ).find(Boolean) || players[0] || null;
+    }
+
 
 
     /* サイト定義 */
     site = {
         getCanvas: function () {
-            return document.querySelector('.ffszj3z.f8hspre.f1icw8u');
+            return getPlayerSurface();
         },
         getFooter: function () {
-            let player = document.querySelector('#dv-web-player-2');
-            if (!player) player = document.querySelector('#dv-web-player');
-            if (!player) return null;
-            // let footer = player.querySelector('.fn81nbv.f11pq1b5');
-            let footer = player.querySelector('.f1mgyl9u.f1m4y5cw');
-            return footer;
+            return getPlayerSurface();
         },
         getVideo: function () {
-            const div = document.querySelector('#dv-web-player');
-            if (!div) return null;
-            return div.querySelector('video[src*="blob:https://www.amazon.co.jp/"]');
+            const videos = getPlayerRoots().flatMap((player) =>
+                Array.from(player.querySelectorAll('video'))
+            );
+            return videos.find((candidate) =>
+                candidate.currentSrc || candidate.getAttribute('src') || candidate.readyState > 0
+            ) || null;
         },
         getSeekBar: function () {
-            return document.querySelector('.ffc8rcx');
+            const selector = '.ffc8rcx, [role="slider"][aria-label*="再生"], [role="slider"][aria-label*="シーク"], [role="slider"][aria-label*="seek" i], [role="slider"][aria-label*="progress" i]';
+            return getPlayerRoots().map((player) => player.querySelector(selector)).find(Boolean) || null;
         },
         getVideoSrc: function () {
             if (video) {
-                return video.getAttribute('src');
+                return video.currentSrc || video.getAttribute('src');
             } else {
                 return null;
             }
@@ -44,10 +56,9 @@
         },
         doubleClick: function (e) {
             if (e.target.tagName == 'IMG') return;
-            let button = document.querySelector('#dv-web-player-2 .atvwebplayersdk-fullscreen-button');
-            if (!button) button = document.querySelector('#dv-web-player .atvwebplayersdk-fullscreen-button');
-            if(!button) return;
-            button.click();            
+            const selector = '.atvwebplayersdk-fullscreen-button, button[aria-label*="全画面"], button[aria-label*="フルスクリーン"]';
+            const button = getPlayerRoots().map((player) => player.querySelector(selector)).find(Boolean);
+            if (button) button.click();
         },
         getLiveFlag: function () {
             return false;
@@ -61,15 +72,62 @@
         },
         /* ボタンを設置する */
         setButton: function () {
-            if (SITE_CONFIG.seek_button) {
-                footer.insertAdjacentHTML('beforeend', '<input type="button" id="' + TIME_BACK_ID + '" value="<<" class="ytp-miniplayer-button ytp-button" style="font-size:150%;margin-left: 24px;padding-right:10px;padding-left:10px;">');
-                footer.insertAdjacentHTML('beforeend', '<input type="button" id="' + TIME_ADVANCE_ID + '" value=">>" class="ytp-miniplayer-button ytp-button" style="font-size:150%;margin-left: 12px;padding-right:10px;padding-left:10px;">');
-            }
-            if (SITE_CONFIG.speed_button) footer.insertAdjacentHTML('beforeend', '<input type="button" id="' + SPEED_DOWN_ID + '" value="<"  class="ytp-miniplayer-button ytp-button" style="font-size:170%;margin-left: 24px;padding-right:10px;padding-left:10px;">');
-            footer.insertAdjacentHTML('beforeend', '<span class="f15586js" id="' + SPEED_SPAN_ID + '" style="font-size:120%;margin-left: 5px;padding-right:10px;padding-left:10px;"></span>');
-            if (SITE_CONFIG.speed_button) footer.insertAdjacentHTML('beforeend', '<input type="button" id="' + SPEED_UP_ID + '" value=">" class="ytp-miniplayer-button ytp-button" style="font-size:170%;margin-left: 2px;margin-right: 24px;padding-right:10px;padding-left:2px;">');
-            //footer.insertAdjacentHTML('beforeend', '<label for="' + SKIP_CHECKBOX_ID + '" id="' + SKIP_CHECKBOX_LABEL + '" style="font-size:70%;margin-left: 2px;margin-right: 24px;padding-right:10px;padding-left:2px;width: 139px;"><input type="checkbox" id="' + SKIP_CHECKBOX_ID + '" "ytp-miniplayer-button ytp-button" style="font-size:170%;margin-left: 2px;margin-right: 5px;padding-right:10px;padding-left:2px;height: 17px;">広告ｽｷｯﾌﾟ</label>');
+            if (!footer || footer.querySelector('#vec_amazon_controls')) return;
 
+            const controls = document.createElement('div');
+            controls.id = 'vec_amazon_controls';
+            controls.setAttribute('role', 'group');
+            controls.setAttribute('aria-label', '動画操作');
+            controls.style.cssText = 'position:absolute;left:20px;bottom:30px;z-index:9999;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;pointer-events:auto;opacity:1;visibility:visible;transition:opacity .25s ease;';
+            footer.appendChild(controls);
+
+            const hideControls = function () {
+                controls.style.opacity = '0';
+                controls.style.visibility = 'hidden';
+                controls.style.pointerEvents = 'none';
+            };
+            const showControls = function () {
+                window.clearTimeout(controlsHideTimer);
+                controls.style.opacity = '1';
+                controls.style.visibility = 'visible';
+                controls.style.pointerEvents = 'auto';
+
+                if (video) {
+                    controlsHideTimer = window.setTimeout(hideControls, 1600);
+                }
+            };
+
+            footer.addEventListener('pointermove', showControls);
+            footer.addEventListener('keydown', showControls);
+            footer.addEventListener('play', showControls, true);
+            footer.addEventListener('pause', showControls, true);
+            showControls();
+
+            const addButton = function (id, value, label) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.id = id;
+                button.value = value;
+                button.textContent = value;
+                button.setAttribute('aria-label', label);
+                button.style.cssText = 'padding:4px 8px;border:0;border-radius:4px;background:rgba(255,255,255,.18);color:#fff;font-size:16px;cursor:pointer;';
+                controls.appendChild(button);
+            };
+
+            if (SITE_CONFIG.seek_button) {
+                addButton(TIME_BACK_ID, '<<', '5秒戻る');
+                addButton(TIME_ADVANCE_ID, '>>', '5秒進む');
+            }
+            if (SITE_CONFIG.speed_button) addButton(SPEED_DOWN_ID, '<', '再生速度を下げる');
+
+            const speed = document.createElement('button');
+            speed.type = 'button';
+            speed.id = SPEED_SPAN_ID;
+            speed.setAttribute('aria-label', '再生速度を標準に戻す');
+            speed.style.cssText = 'min-width:48px;padding:4px 8px;border:0;border-radius:4px;background:rgba(255,255,255,.18);color:#fff;text-align:center;font-size:14px;cursor:pointer;';
+            controls.appendChild(speed);
+
+            if (SITE_CONFIG.speed_button) addButton(SPEED_UP_ID, '>', '再生速度を上げる');
         },
 
         /* 広告ｽｷｯﾌﾟ用ボタン設定*/
@@ -96,12 +154,9 @@
         /* 広告ｽｷｯﾌﾟ */
         skipAd: function () {
             let skipButton = site.getSkipButton();
-            //alert(skipButton);
-            if (skipButton) {
-                let skipFlag = document.querySelector('#' + SKIP_CHECKBOX_ID).checked;
-                if (skipFlag) {
-                    skipButton.click();
-                }
+            const skipControl = document.querySelector('#' + SKIP_CHECKBOX_ID);
+            if (skipButton && skipControl && skipControl.checked) {
+                skipButton.click();
             }
         },
 
@@ -118,57 +173,49 @@
     /* 処理本体 */
     core = {
         /* 初期化 */
-        initialize: function () {
-            //console.log(SCRIPT_NAME, 'initialize...');
-
-            /* 主要要素が取得できるまで読み込み待ち */
-            video = null;
-            footer = null;
-            seekBar = null;
+        initialize: async function () {
+            const canvas = site.getCanvas();
             video = site.getVideo();
             footer = site.getFooter();
             seekBar = site.getSeekBar();
 
-
-            // if (!footer || !video || !seekBar) {
-            if (!video) {
-                window.setTimeout(function () {
-                    //console.log(SCRIPT_NAME, 'initialize timeout...');
-                    core.initialize();
-                }, INITIALIZE_TIMER);
+            if (!canvas || !footer || !video) {
+                if (!initializeRetryTimer) {
+                    initializeRetryTimer = window.setTimeout(function () {
+                        initializeRetryTimer = null;
+                        core.initialize();
+                    }, INITIALIZE_TIMER);
+                }
                 return;
             }
 
+            if (initializeRetryTimer) {
+                window.clearTimeout(initializeRetryTimer);
+                initializeRetryTimer = null;
+            }
 
-            /* キャッシュ読み込み */
-            readCache();
-
+            await readCache();
             videoSrc = site.getVideoSrc();
 
-            // if (!document.querySelector('#' + SPEED_SPAN_ID)) {
-            //     site.setButton();
-            //     // site.setSkipButton();
-            //     setOnClick();
-            //     setEvent();
-            // }
+            if (!document.querySelector('#' + SPEED_SPAN_ID)) {
+                site.setButton();
+                setOnClick();
+                setEvent();
+            }
 
             video.playbackRate = VIDEO_SPEED;
-            // showVideoSpeed();
+            showVideoSpeed();
             videoSrcOld = videoSrc;
             core.setInterval();
         },
 
         /* FPSタイマー駆動 */
         setInterval: function () {
-            //console.log(SCRIPT_NAME, 'setInterval...');
             interval = window.setInterval(function () {
-                console.log(SCRIPT_NAME, 'interval...');
                 video = site.getVideo();
-
                 footer = site.getFooter();
-                console.log(footer);
 
-                if (!video) {
+                if (!video || !footer || !document.querySelector('#' + SPEED_SPAN_ID)) {
                     clearInterval(interval);
                     initializeVideoData();
                     core.initialize();
@@ -179,7 +226,6 @@
                 video.playbackRate = VIDEO_SPEED;
                 showVideoSpeed();
                 site.skipAd();
-
 
                 if (videoSrc != videoSrcOld) {
                     videoSrcOld = videoSrc;

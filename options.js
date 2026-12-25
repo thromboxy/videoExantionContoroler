@@ -1,118 +1,132 @@
-document.getElementById('save').addEventListener('click', () => {
-  const settings = {
-    niconico: {
-      seek_button: document.getElementById('niconico_seek').checked,
-      speed_button: document.getElementById('niconico_speed').checked,
-      resume: document.getElementById('niconico_resume').checked
-    },
-    youtube: {
-      seek_button: document.getElementById('youtube_seek').checked,
-      speed_button: document.getElementById('youtube_speed').checked,
-      resume: document.getElementById('youtube_resume').checked
-    },
-    amazon: {
-      seek_button: document.getElementById('amazon_seek').checked,
-      speed_button: document.getElementById('amazon_speed').checked
-    },
-    twitch: {
-      seek_button: document.getElementById('twitch_seek').checked,
-      speed_button: document.getElementById('twitch_speed').checked
-    },
-    tver: {
-      seek_button: document.getElementById('tver_seek').checked,
-      speed_button: document.getElementById('tver_speed').checked
-    },
-    common: {
-      // ★ 0 → false, それ以外 → true
-      wheel_seek_reverse: document.getElementById('wheel_seek_reverse').value !== '0',
-      seek_amount: Number(document.getElementById('seek_amount').value) || 5,
-      wheel_seek_amount: Number(document.getElementById('wheel_seek_amount').value) || 1,
-      speed_change_amount: Number(document.getElementById('speed_change_amount').value) || 0.05
-    }
-  };
+const controls = [...document.querySelectorAll('[data-config-path]')];
+const status = document.getElementById('status');
 
-  chrome.storage.local.set({ config: settings }, () => {
-    const status = document.getElementById('status');
-    status.textContent = '保存しました';
-    setTimeout(() => (status.textContent = ''), 1500);
+function storageCall(area, method, ...args) {
+  return new Promise((resolve, reject) => {
+    area[method](...args, (result) => {
+      const error = chrome.runtime.lastError;
+      if (error) {
+        reject(new Error(error.message));
+        return;
+      }
+      resolve(result);
+    });
   });
-});
+}
 
-document.getElementById('reset').addEventListener('click', () => {
-  if (confirm('すべてのデータをリセットしてもよろしいですか？\nこの操作は取り消せません。')) {
-    chrome.storage.local.clear(() => {
-      console.log('chrome.storage.local cleared');
-    });
-    chrome.storage.sync.clear(() => {
-      console.log('chrome.storage.sync cleared');
-    });
-    
-    // ページをリロード
-    window.location.reload();
+function getConfigValue(config, path) {
+  return path.split('.').reduce((value, key) => value?.[key], config);
+}
+
+function setConfigValue(config, path, value) {
+  const keys = path.split('.');
+  const setting = keys.pop();
+  const section = keys.reduce((current, key) => {
+    current[key] = current[key] || {};
+    return current[key];
+  }, config);
+  section[setting] = value;
+}
+
+function mergeConfig(defaults, stored) {
+  const merged = {};
+  const sections = new Set([...Object.keys(defaults), ...Object.keys(stored)]);
+
+  for (const section of sections) {
+    const defaultValue = defaults[section];
+    const storedValue = stored[section];
+    if (defaultValue && typeof defaultValue === 'object' && !Array.isArray(defaultValue)) {
+      merged[section] = { ...defaultValue, ...(storedValue || {}) };
+    } else {
+      merged[section] = storedValue === undefined ? defaultValue : storedValue;
+    }
+  }
+
+  return merged;
+}
+
+function showStatus(message, isError = false) {
+  status.textContent = message;
+  status.classList.toggle('error', isError);
+}
+
+async function loadSettings() {
+  const response = await fetch(chrome.runtime.getURL('js/default_config.json'));
+  if (!response.ok) {
+    throw new Error(`デフォルト設定を読み込めませんでした (${response.status})`);
+  }
+
+  const defaults = await response.json();
+  const data = await storageCall(chrome.storage.local, 'get', 'config');
+  const config = mergeConfig(defaults, data.config || {});
+
+  for (const control of controls) {
+    const value = getConfigValue(config, control.dataset.configPath);
+    if (control.type === 'checkbox') {
+      control.checked = Boolean(value);
+    } else {
+      control.value = String(value ?? '');
+    }
+  }
+}
+
+function collectSettings() {
+  const settings = {};
+
+  for (const control of controls) {
+    if (!control.reportValidity()) {
+      control.focus();
+      return null;
+    }
+
+    let value;
+    if (control.type === 'checkbox') {
+      value = control.checked;
+    } else if (control.type === 'number') {
+      value = Number(control.value);
+    } else if (control.dataset.valueType === 'boolean') {
+      value = control.value === 'true';
+    } else {
+      value = control.value;
+    }
+
+    setConfigValue(settings, control.dataset.configPath, value);
+  }
+
+  return settings;
+}
+
+document.getElementById('save').addEventListener('click', async () => {
+  const settings = collectSettings();
+  if (!settings) return;
+
+  try {
+    await storageCall(chrome.storage.local, 'set', { config: settings });
+    showStatus('保存しました');
+    window.setTimeout(() => showStatus(''), 1500);
+  } catch (error) {
+    showStatus(`保存に失敗しました: ${error.message}`, true);
   }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
-  // バージョン表示
-  const versionDiv = document.getElementById('version');
-  const manifest = chrome.runtime.getManifest();
-  versionDiv.textContent = 'v' + manifest.version;
+document.getElementById('reset').addEventListener('click', async () => {
+  if (!window.confirm('すべてのデータをリセットしてもよろしいですか？\nこの操作は取り消せません。')) {
+    return;
+  }
 
-  (async () => {
-    // デフォルトJSONを読み込む
-    let defaults = {
-      niconico: { seek_button: true, speed_button: true, resume: true },
-      youtube: { seek_button: true, speed_button: true, resume: false },
-      amazon: { seek_button: true, speed_button: true },
-      twitch: { seek_button: true, speed_button: true },
-      tver: { seek_button: true, speed_button: true },
-      common: { wheel_seek_reverse: false, seek_amount: 5, wheel_seek_amount: 1, speed_change_amount: 0.05 }
-    };
-    try {
-      const url = chrome.runtime.getURL('js/default_config.json');
-      const resp = await fetch(url);
-      if (resp.ok) {
-        const json = await resp.json();
-        defaults = Object.assign({}, defaults, json);
-      }
-    } catch (e) {
-      // 読み込み失敗時は組み込み defaults を利用
-    }
+  try {
+    await Promise.all([
+      storageCall(chrome.storage.local, 'clear'),
+      storageCall(chrome.storage.sync, 'clear')
+    ]);
+    window.location.reload();
+  } catch (error) {
+    showStatus(`リセットに失敗しました: ${error.message}`, true);
+  }
+});
 
-    chrome.storage.local.get('config', (data) => {
-      const stored = data.config || {};
+document.getElementById('version').textContent = `v${chrome.runtime.getManifest().version}`;
 
-      // サイト毎に深めにマージ（defaults のプロパティを保つ）
-      const merged = {};
-      for (const key of Object.keys(defaults)) {
-        const defVal = defaults[key] || {};
-        const storeVal = stored[key] || {};
-        if (defVal && typeof defVal === 'object') {
-          merged[key] = Object.assign({}, defVal, storeVal);
-        } else {
-          merged[key] = storeVal !== undefined ? storeVal : defVal;
-        }
-      }
-
-      // 動画サイト別設定をUIに反映
-      document.getElementById('niconico_seek').checked = !!merged.niconico?.seek_button;
-      document.getElementById('niconico_speed').checked = !!merged.niconico?.speed_button;
-      document.getElementById('niconico_resume').checked = !!merged.niconico?.resume;
-      document.getElementById('youtube_seek').checked = !!merged.youtube?.seek_button;
-      document.getElementById('youtube_speed').checked = !!merged.youtube?.speed_button;
-      document.getElementById('youtube_resume').checked = !!merged.youtube?.resume;
-      document.getElementById('amazon_seek').checked = !!merged.amazon?.seek_button;
-      document.getElementById('amazon_speed').checked = !!merged.amazon?.speed_button;
-      document.getElementById('twitch_seek').checked = !!merged.twitch?.seek_button;
-      document.getElementById('twitch_speed').checked = !!merged.twitch?.speed_button;
-      document.getElementById('tver_seek').checked = !!merged.tver?.seek_button;
-      document.getElementById('tver_speed').checked = !!merged.tver?.speed_button;
-
-      // 共通設定
-      document.getElementById('wheel_seek_reverse').value = merged.common?.wheel_seek_reverse ? '1' : '0';
-      document.getElementById('seek_amount').value = merged.common?.seek_amount ?? 5;
-      document.getElementById('wheel_seek_amount').value = merged.common?.wheel_seek_amount ?? 1;
-      document.getElementById('speed_change_amount').value = merged.common?.speed_change_amount ?? 0.05;
-    });
-  })();
+loadSettings().catch((error) => {
+  showStatus(`設定を読み込めませんでした: ${error.message}`, true);
 });

@@ -42,7 +42,12 @@ const SKIP_CHECKBOX_LABEL = 'skip_checkbox_label';
 let site, core, footer, video, videoSrc, videoSrcOld, interval, seekBar, liveFlag, resumeTime;
 let url = location.href;
 let urlOld;
-const holdCanvasTargets = new WeakSet();
+let resumeCacheTimer;
+let resumeCacheRequestId = 0;
+let eventCleanup;
+let holdCanvasCleanup;
+let holdCanvasTarget;
+const holdButtonCleanups = new Map();
 
 /* CSS定義 */
 let insertStyle = '#' + SPEED_UP_ID + ', #' + SPEED_SPAN_ID + ', #' + SPEED_DOWN_ID + ', #' + TIME_ADVANCE_ID + ', #' + TIME_BACK_ID + ' { color:#fff;cursor: pointer;border:none;outline:none;background:transparent;}';
@@ -53,6 +58,15 @@ sheet.insertRule(insertStyle, 0);
 
 /* ボタンを削除 */
 function removeBottun() {
+    if (eventCleanup) {
+        eventCleanup();
+    }
+    if (holdCanvasCleanup) {
+        holdCanvasCleanup();
+    }
+    Array.from(holdButtonCleanups.values()).forEach(function (cleanup) {
+        cleanup();
+    });
 
     /* 動画シークボタン */
     let timeBackButton = document.querySelector('#' + TIME_BACK_ID);
@@ -73,10 +87,6 @@ function removeBottun() {
     if (adSkipLabel) { adSkipLabel.remove(); }
 
 
-    if (keyEvent) {
-        document.body.removeEventListener('keydown', keyEvent);
-    }
-
 }
 
 /* キャッシュ読み込み */
@@ -95,16 +105,32 @@ async function readCache() {
 /* レジュームキャッシュ読み込み */
 async function readResumeCache() {
     if (!SITE_CONFIG.resume) return;
-    // console.log("readResumeCache")
-    RESUME_CACHE = await getVideoData();
+    const requestId = ++resumeCacheRequestId;
+    const cacheName = RESUME_CACHE_NAME;
+    const targetVideo = video;
+    const resumeCache = await getVideoData(cacheName);
+    if (requestId !== resumeCacheRequestId || cacheName !== RESUME_CACHE_NAME || targetVideo !== video || !targetVideo) return;
+    RESUME_CACHE = resumeCache;
+
     if (!site.getLiveFlag()) {
-        window.setTimeout(function () {
-            const time = Number(RESUME_CACHE.playback_time);
+        window.clearTimeout(resumeCacheTimer);
+        resumeCacheTimer = window.setTimeout(function () {
+            resumeCacheTimer = null;
+            if (requestId !== resumeCacheRequestId || cacheName !== RESUME_CACHE_NAME ||
+                targetVideo !== video || targetVideo.isConnected === false) return;
+
+            const time = Number(resumeCache.playback_time);
             if (Number.isFinite(time) && time >= 0) {
-                video.currentTime = Number(RESUME_CACHE.playback_time);
+                targetVideo.currentTime = time;
             }
         }, 800);
     }
+}
+
+function clearResumeCacheTimer() {
+    resumeCacheRequestId++;
+    window.clearTimeout(resumeCacheTimer);
+    resumeCacheTimer = null;
 }
 
 /* キャッシュセーブ */
@@ -115,7 +141,9 @@ async function saveCache() {
     if (!site.getLiveFlag()) {
         VIDEO_SPEED = Number(VIDEO_SPEED.toFixed(2));
         chrome.storage.local.set({ [SPEED_CACHE_NAME]: VIDEO_SPEED }, () => {
-            resolve();
+            if (chrome.runtime.lastError) {
+                console.error('Failed to save playback speed cache:', chrome.runtime.lastError.message);
+            }
         });
     }
 }
@@ -195,24 +223,40 @@ function setOnClick() {
 
     /* マウスホールドイベントを登録する */
     function setHold(target) {
+        if (holdButtonCleanups.has(target)) return;
+
         let pushing_flag = 0;
         let timerId;
 
-        target.addEventListener('mousedown', e => {
+        const onMouseDown = e => {
             e.stopPropagation();
             pushing_flag = 1;
             timerId = window.setTimeout(mouseHold, 500, e.currentTarget);
-        });
-        target.addEventListener('mouseup', e => {
+        };
+        const onMouseUp = e => {
             e.stopPropagation();
             pushing_flag = 0;
             window.clearTimeout(timerId);
-        });
-        target.addEventListener('mouseout', e => {
+        };
+        const onMouseOut = e => {
             e.stopPropagation();
             pushing_flag = 0;
             window.clearTimeout(timerId);
+        };
+
+        target.addEventListener('mousedown', onMouseDown);
+        target.addEventListener('mouseup', onMouseUp);
+        target.addEventListener('mouseout', onMouseOut);
+
+        holdButtonCleanups.set(target, function () {
+            target.removeEventListener('mousedown', onMouseDown);
+            target.removeEventListener('mouseup', onMouseUp);
+            target.removeEventListener('mouseout', onMouseOut);
+            window.clearTimeout(timerId);
+            pushing_flag = 0;
+            holdButtonCleanups.delete(target);
         });
+
         function mouseHold(button) {
             if (pushing_flag) {
                 button.onclick();
@@ -224,8 +268,9 @@ function setOnClick() {
 
 /* マウスホールドキャンバスイベントを登録する */
 function setHoldCanvas(target) {
-    if (holdCanvasTargets.has(target)) return;
-    holdCanvasTargets.add(target);
+    if (!target || target === holdCanvasTarget) return;
+    if (holdCanvasCleanup) holdCanvasCleanup();
+    holdCanvasTarget = target;
 
     let pushing_flag = 0;
     let holding_flag = 0;
@@ -234,13 +279,15 @@ function setHoldCanvas(target) {
     let clickTimerId;
     let videoPausedFlag;
 
-    target.addEventListener('mousedown', e => {
-        videoPausedFlag = undefined;
+    const onMouseDown = e => {
+        const currentVideo = site.getVideo();
+        videoPausedFlag = currentVideo ? currentVideo.paused : undefined;
         TEMP_VIDEO_SPEED = VIDEO_SPEED;
         pushing_flag = 1;
         holdTimerId = window.setTimeout(mouseHold, 200, e.currentTarget);
-    });
-    target.addEventListener('mouseup', e => {
+    };
+    const onMouseUp = e => {
+        const wasHolding = holding_flag;
         singleClickFlag = !singleClickFlag;
         if (singleClickFlag && !holding_flag) {
             singleClickFlag = true;
@@ -256,19 +303,42 @@ function setHoldCanvas(target) {
         holding_flag = 0;
         VIDEO_SPEED = TEMP_VIDEO_SPEED;
         video.playbackRate = VIDEO_SPEED;
-        window.setTimeout(ChangeVideoPaused, 5, site.getVideo());
+        if (wasHolding) {
+            window.setTimeout(ChangeVideoPaused, 5, site.getVideo());
+        }
         window.clearTimeout(holdTimerId);
-    });
-    target.addEventListener('mouseout', e => {
+    };
+    const onMouseOut = e => {
+        const wasHolding = holding_flag;
         if (pushing_flag) {
             VIDEO_SPEED = TEMP_VIDEO_SPEED;
             video.playbackRate = VIDEO_SPEED;
+        }
+        if (wasHolding) {
+            window.setTimeout(ChangeVideoPaused, 5, site.getVideo());
         }
         pushing_flag = 0;
         holding_flag = 0;
         singleClickFlag = false;
         window.clearTimeout(holdTimerId);
-    });
+    };
+
+    target.addEventListener('mousedown', onMouseDown);
+    target.addEventListener('mouseup', onMouseUp);
+    target.addEventListener('mouseout', onMouseOut);
+
+    holdCanvasCleanup = function () {
+        target.removeEventListener('mousedown', onMouseDown);
+        target.removeEventListener('mouseup', onMouseUp);
+        target.removeEventListener('mouseout', onMouseOut);
+        window.clearTimeout(holdTimerId);
+        window.clearTimeout(clickTimerId);
+        if (holdCanvasTarget === target) {
+            holdCanvasTarget = null;
+            holdCanvasCleanup = null;
+        }
+    };
+
     function singleClick(e) {
         singleClickFlag = false;
         site.singleClick(e);
@@ -276,7 +346,6 @@ function setHoldCanvas(target) {
     function mouseHold(video) {
         if (pushing_flag) {
             holding_flag = 1;
-            videoPausedFlag = site.getVideo().paused;
             singleClickFlag = false;
             VIDEO_SPEED = TEMP_VIDEO_SPEED * 2;
             if(Math.abs(video.playbackRate - VIDEO_SPEED) > 0.01) {
@@ -287,31 +356,41 @@ function setHoldCanvas(target) {
         }
     }
     function ChangeVideoPaused(video) {
-        if (videoPausedFlag === undefined) return;
+        if (videoPausedFlag === undefined || !video || video.paused === videoPausedFlag) return;
         videoPausedFlag ? video.pause() : video.play();
     }
 }
 
 /* イベント設定 */
 function setEvent() {
+    if (eventCleanup) eventCleanup();
+    const cleanups = [];
+    const addListener = function (target, type, listener, options) {
+        target.addEventListener(type, listener, options);
+        cleanups.push(function () {
+            target.removeEventListener(type, listener, options);
+        });
+    };
+    const removeListener = function (target, type, listener, options) {
+        target.removeEventListener(type, listener, options);
+    };
 
     let speedButtons = document.querySelectorAll('[id^="' + FOOTER_VIDEO_EXPANSION_CONTROLLER + 'speed_"]');
     let seekButtons = document.querySelectorAll('[id^="' + FOOTER_VIDEO_EXPANSION_CONTROLLER + 'time_"]');
 
-    document.body.addEventListener('keydown', keyEvent);
+    addListener(document.body, 'keydown', keyEvent);
 
     /* マウスオーバシークボタン */
     seekButtons.forEach(function (element) {
 
-        element.addEventListener("mouseover", function () {
-            document.addEventListener('wheel', mouseOverFooter, {
+        addListener(element, 'mouseover', function () {
+            addListener(document, 'wheel', mouseOverFooter, {
                 passive: false,
                 capture: true
-
             });
         });
-        element.addEventListener("mouseout", function () {
-            document.removeEventListener('wheel', mouseOverFooter, {
+        addListener(element, 'mouseout', function () {
+            removeListener(document, 'wheel', mouseOverFooter, {
                 passive: false,
                 capture: true
             });
@@ -321,14 +400,14 @@ function setEvent() {
     /* マウスオーバスピードボタン */
     speedButtons.forEach(function (element) {
 
-        element.addEventListener("mouseover", function () {
-            document.addEventListener('wheel', mouseOverSpeedButton, {
+        addListener(element, 'mouseover', function () {
+            addListener(document, 'wheel', mouseOverSpeedButton, {
                 passive: false,
                 capture: true
             });
         });
-        element.addEventListener("mouseout", function () {
-            document.removeEventListener('wheel', mouseOverSpeedButton, {
+        addListener(element, 'mouseout', function () {
+            removeListener(document, 'wheel', mouseOverSpeedButton, {
                 passive: false,
                 capture: true
             });
@@ -337,28 +416,36 @@ function setEvent() {
 
     /* マウスオーバシークバー */
     if (seekBar) {
-        seekBar.addEventListener("mouseover", function () {
-            document.addEventListener('wheel', mouseOverSeeekBar, {
+        addListener(seekBar, 'mouseover', function () {
+            addListener(document, 'wheel', mouseOverSeeekBar, {
                 passive: false,
                 capture: true
             });
         });
-        seekBar.addEventListener("mouseout", function () {
-            document.removeEventListener('wheel', mouseOverSeeekBar, {
+        addListener(seekBar, 'mouseout', function () {
+            removeListener(document, 'wheel', mouseOverSeeekBar, {
                 passive: false,
                 capture: true
             });
         });
     }
 
+    eventCleanup = function () {
+        cleanups.reverse().forEach(function (cleanup) {
+            cleanup();
+        });
+        eventCleanup = null;
+    };
+
     /* マウスオーバシークバー */
     function mouseOverSeeekBar(event) {
         event.preventDefault();
         event.stopPropagation();
+        if (event.deltaY === 0) return;
         const isReverse = COMMON_CONFIG.wheel_seek_reverse;
         let width = TIME_WHEEL_WIDTH;
         if (isReverse) width = -width;
-        if (event.wheelDelta > 0) {
+        if (event.deltaY < 0) {
             setCurrentTime(width);
         } else {
             setCurrentTime(-width);
@@ -369,10 +456,11 @@ function setEvent() {
     function mouseOverFooter(event) {
         event.preventDefault();
         event.stopPropagation();
+        if (event.deltaY === 0) return;
         const isReverse = COMMON_CONFIG.wheel_seek_reverse;
         let width = TIME_WIDTH;
         if (isReverse) width = -width;
-        if (event.wheelDelta > 0) {
+        if (event.deltaY < 0) {
             setCurrentTime(width);
         } else {
             setCurrentTime(-width);
@@ -383,13 +471,117 @@ function setEvent() {
     function mouseOverSpeedButton(event) {
         event.preventDefault();
         event.stopPropagation();
-        if (event.wheelDelta > 0) {
+        if (event.deltaY === 0) return;
+        if (event.deltaY < 0) {
             setPlaybackRate(SPEED_WIDTH);
         } else {
             setPlaybackRate(-SPEED_WIDTH);
         }
 
     }
+}
+
+/* イベントリスナー等の管理（TODO:ほかのサイトにも適用） */
+function createVideoLifecycle(options) {
+    const isActive = options.isActive;
+    const initialize = options.initialize;
+    const monitor = options.monitor;
+    const onRouteChange = options.onRouteChange || function () {};
+    const onDeactivate = options.onDeactivate || function () {};
+    const shouldRestartOnRouteChange = options.shouldRestartOnRouteChange || function () {
+        return false;
+    };
+
+    let started = false;
+    let currentUrl = location.href;
+    let routePollTimer;
+    let retryTimer;
+    let monitorTimer;
+
+    function clearMonitorTimers() {
+        window.clearTimeout(retryTimer);
+        window.clearInterval(monitorTimer);
+        retryTimer = null;
+        monitorTimer = null;
+    }
+
+    function initializeWhenReady() {
+        if (!started || !isActive(location.href)) return;
+
+        const isReady = initialize();
+        if (!isReady) {
+            retryTimer = window.setTimeout(function () {
+                retryTimer = null;
+                initializeWhenReady();
+            }, INITIALIZE_TIMER);
+            return;
+        }
+
+        monitorTimer = window.setInterval(function () {
+            if (!started) return;
+            if (!isActive(location.href)) {
+                deactivate();
+                return;
+            }
+            if (monitor()) restart();
+        }, 500);
+    }
+
+    function restart() {
+        clearMonitorTimers();
+        initializeWhenReady();
+    }
+
+    function deactivate() {
+        clearMonitorTimers();
+        onDeactivate();
+    }
+
+    function handleRouteChange() {
+        const nextUrl = location.href;
+        if (nextUrl === currentUrl) return;
+
+        const previousUrl = currentUrl;
+        currentUrl = nextUrl;
+        const wasActive = isActive(previousUrl);
+        const isNowActive = isActive(nextUrl);
+
+        onRouteChange(previousUrl, nextUrl, wasActive, isNowActive);
+
+        if (wasActive && !isNowActive) {
+            deactivate();
+        } else if (!wasActive && isNowActive) {
+            restart();
+        } else if (isNowActive && shouldRestartOnRouteChange(previousUrl, nextUrl)) {
+            restart();
+        }
+    }
+
+    function start() {
+        if (started) return;
+        started = true;
+        currentUrl = location.href;
+        window.addEventListener('popstate', handleRouteChange);
+        window.addEventListener('hashchange', handleRouteChange);
+        routePollTimer = window.setInterval(handleRouteChange, 500);
+        initializeWhenReady();
+    }
+
+    function dispose() {
+        if (!started) return;
+        started = false;
+        clearMonitorTimers();
+        window.clearInterval(routePollTimer);
+        routePollTimer = null;
+        window.removeEventListener('popstate', handleRouteChange);
+        window.removeEventListener('hashchange', handleRouteChange);
+        onDeactivate();
+    }
+
+    window.addEventListener('pagehide', dispose);
+    window.addEventListener('pageshow', start);
+
+    return { start, restart, dispose };
 }
 
 let keyEvent = (event) => {
@@ -545,12 +737,11 @@ async function getConfig() {
     });
 }
 
-async function getVideoData() {
+async function getVideoData(cacheName = RESUME_CACHE_NAME) {
     // console.log("キャッシュアクセス", RESUME_CACHE_NAME);
     return new Promise((resolve) => {
-        chrome.storage.local.get(RESUME_CACHE_NAME, (data) => {
-            const cache = data[RESUME_CACHE_NAME] || {};
-            RESUME_CACHE = cache;
+        chrome.storage.local.get(cacheName, (data) => {
+            const cache = data[cacheName] || {};
             resolve(cache);
         });
     });
@@ -619,9 +810,9 @@ async function deleteVideoData() {
 }
 
 function initializeVideoData() {
+    clearResumeCacheTimer();
     resumeTime = null;
     // console.log("initializeVideoData");
     site.setResumeCacheName();
-    RESUME_CACHE = getVideoData();
     cleanOldData();
 }
